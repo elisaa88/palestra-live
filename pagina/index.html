@@ -1,0 +1,1050 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Palestra Live</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Palestra virtuale con sale di allenamento in tempo reale. Si sceglie una sala (yoga, HIIT, pilates, stretching), si entra e un conto alla rovescia di 5 minuti parte con la prima persona; a 10 persone il corso parte subito, guidato da un istruttore AI. Grafica da pavimento di palestra con posti segnati a nastro. Simile a una lobby di lezioni di gruppo online.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+  /* Layout: una colonna centrata, sale come tabellone di orari; ogni posto è un quadrato segnato a nastro come sul pavimento. */
+  :root {
+    --bg: #ECEFEA;
+    --surface: #F8FAF6;
+    --ink: #13221D;
+    --muted: #55655E;
+    --line: #C9D2CB;
+    --mat: #DDE4DE;
+    --accent: #0F6B4F;
+    --on-accent: #FFFFFF;
+    --tape: #F1C232;
+    --on-tape: #13221D;
+    --live: #C8371F;
+    --font-display: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
+    --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0F1613; --surface: #17211C; --ink: #E6EEE9; --muted: #93A59C; --line: #2B3A33;
+      --mat: #202D27; --accent: #4CC79A; --on-accent: #08150F; --tape: #F1C232; --on-tape: #13221D; --live: #FF7A5F;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0F1613; --surface: #17211C; --ink: #E6EEE9; --muted: #93A59C; --line: #2B3A33;
+    --mat: #202D27; --accent: #4CC79A; --on-accent: #08150F; --tape: #F1C232; --on-tape: #13221D; --live: #FF7A5F;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5;
+    padding-block: 20px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+  h1, h2, h3, p { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--tape); outline-offset: 2px; }
+
+  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand svg { width: 34px; height: 34px; flex: none; }
+  .brand h1 { font-family: var(--font-display); font-weight: 700; font-size: 2rem; letter-spacing: .04em; text-transform: uppercase; line-height: 1; }
+  .who { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); min-width: 0; }
+  .who input {
+    font: inherit; font-size: 1rem; letter-spacing: normal; text-transform: none; color: var(--ink);
+    background: var(--surface); border: 2px solid var(--line); border-radius: 2px; padding: 8px 12px; width: 220px; max-width: 100%;
+  }
+  .who input:focus { border-color: var(--accent); outline: none; }
+
+  .me-box { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .avatar { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 3px solid var(--tape); background: var(--mat); flex: none; }
+  .me-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .photo-row { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .linkbtn { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 600; font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; }
+  .linkbtn:disabled { opacity: .5; cursor: wait; }
+  .intro { max-width: 62ch; color: var(--muted); font-size: 1.05rem; }
+  .intro strong { color: var(--ink); font-weight: 600; }
+  .notice { border: 2px dashed var(--tape); padding: 12px 14px; border-radius: 2px; background: var(--surface); max-width: 62ch; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+  .card { background: var(--surface); border: 2px solid var(--line); border-radius: 2px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .card h2 { font-family: var(--font-display); font-weight: 700; font-size: 2.1rem; line-height: 1; text-transform: uppercase; letter-spacing: .02em; }
+  .coach { color: var(--muted); font-size: .92rem; margin-top: 4px; }
+  .pill { font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: 3px 9px; border-radius: 2px; border: 2px solid var(--line); color: var(--muted); white-space: nowrap; }
+  .pill.waiting { border-color: var(--tape); color: var(--ink); background: color-mix(in srgb, var(--tape) 28%, transparent); }
+  .pill.live { border-color: var(--live); color: var(--live); }
+  .spots { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+  .spot { aspect-ratio: 1; border: 2px solid var(--line); border-radius: 2px; background: var(--mat); }
+  .spot.on { background: var(--accent); border-color: var(--accent); }
+  .status { font-weight: 500; min-height: 1.5em; }
+  .status b { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+  .count { color: var(--muted); font-size: .9rem; }
+
+  .btn { border: 2px solid var(--ink); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 2px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: .9rem; }
+  .btn:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+  .btn.ghost:hover:not(:disabled) { background: var(--mat); border-color: var(--ink); color: var(--ink); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* Sala */
+  .room-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+  .room-title h2 { font-family: var(--font-display); font-weight: 700; font-size: 3rem; line-height: 1; text-transform: uppercase; }
+  .room-title p { color: var(--muted); margin-top: 4px; }
+  .stage { background: var(--surface); border: 2px solid var(--line); border-radius: 2px; padding: 22px 18px; display: flex; flex-direction: column; gap: 16px; }
+  .label { font-size: .8rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .clock { font-family: var(--font-display); font-weight: 700; font-size: clamp(4.5rem, 22vw, 8.5rem); line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+  .bar { height: 10px; background: var(--mat); border-radius: 2px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .9s linear; }
+  .seats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .seat { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+  .tile { width: 100%; aspect-ratio: 1; border: 2px solid var(--line); background: var(--mat); border-radius: 2px; display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; font-size: 1.9rem; color: var(--on-accent); }
+  .seat.on .tile { background: var(--accent); border-color: var(--accent); }
+  .tile { overflow: hidden; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .seat.me .tile { border-color: var(--tape); box-shadow: 0 0 0 3px var(--tape); }
+  .seat .nm { font-size: .8rem; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.2em; }
+  .seat.me .nm { color: var(--ink); font-weight: 600; }
+
+  .live-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .badge-ai { font-size: .72rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; background: var(--tape); color: var(--on-tape); padding: 3px 8px; border-radius: 2px; }
+  .rec { color: var(--live); font-weight: 600; font-size: .85rem; letter-spacing: .1em; text-transform: uppercase; }
+  .step-name { font-family: var(--font-display); font-weight: 700; font-size: clamp(2.6rem, 11vw, 4.2rem); line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; }
+  .step-left { font-family: var(--font-display); font-weight: 700; font-size: 2.2rem; font-variant-numeric: tabular-nums; }
+  .cue { border-left: 6px solid var(--tape); padding: 6px 0 6px 14px; font-size: 1.15rem; max-width: 56ch; }
+  .cue small { display: block; color: var(--muted); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2px; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .steps li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; border: 2px solid var(--line); border-radius: 2px; color: var(--muted); min-width: 0; }
+  .steps li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .steps li.done { text-decoration: line-through; opacity: .6; }
+  .steps li.now { border-color: var(--accent); color: var(--ink); font-weight: 600; }
+  .done-box { text-align: left; }
+  .done-box h3 { font-family: var(--font-display); font-weight: 700; font-size: 2.6rem; text-transform: uppercase; line-height: 1; }
+
+  .tools { border: 2px dashed var(--line); border-radius: 2px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .tools .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .tools label { display: flex; gap: 8px; align-items: center; }
+
+  .call { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; border: 2px solid var(--accent); border-radius: 2px; padding: 12px 14px; }
+  .call p { flex: 1 1 220px; color: var(--muted); font-size: .9rem; }
+  a.btn { text-decoration: none; display: inline-block; }
+  .coach-box { background: linear-gradient(180deg, var(--surface), var(--mat)); border: 2px solid var(--line); border-radius: 2px; overflow: hidden; }
+  .coach-box svg { display: block; width: 100%; height: auto; max-height: 380px; }
+  .coach-box.small svg { max-height: 230px; }
+  .coach-box p { padding: 6px 12px 10px; }
+
+  .cam { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .cam-box { background: var(--surface); border-radius: 4px; padding: 16px; width: min(100%, 420px); display: flex; flex-direction: column; gap: 12px; }
+  .cam-view { position: relative; width: 100%; aspect-ratio: 1; background: #000; border-radius: 50%; overflow: hidden; }
+  .cam-view video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+  .cam-msg { color: var(--muted); }
+  .cam-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 2px; max-width: min(92vw, 420px); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+  #toast.show { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .bar > i, #toast { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 34 34" aria-hidden="true" fill="none">
+        <rect x="1" y="1" width="14" height="14" stroke="currentColor" stroke-width="2.5"/>
+        <rect x="19" y="1" width="14" height="14" stroke="currentColor" stroke-width="2.5"/>
+        <rect x="1" y="19" width="14" height="14" stroke="currentColor" stroke-width="2.5"/>
+        <rect x="19" y="19" width="14" height="14" fill="#F1C232" stroke="#F1C232" stroke-width="2.5"/>
+      </svg>
+      <h1>Palestra Live</h1>
+    </div>
+    <div class="me-box">
+      <img id="myPhoto" class="avatar" alt="La tua foto profilo" hidden>
+      <div class="me-col">
+        <label class="who">Il tuo nome
+          <input id="name" maxlength="14" autocomplete="off" placeholder="Come ti chiami?">
+        </label>
+        <div class="photo-row">
+          <button class="linkbtn" id="snapPhoto" type="button" hidden>Scatta una foto</button>
+          <button class="linkbtn" id="changePhoto" type="button" hidden>Carica una tua foto</button>
+          <button class="linkbtn" id="resetPhoto" type="button" hidden>Usa la foto dell'account</button>
+        </div>
+        <input type="file" id="photoFile" accept="image/*" hidden>
+        <input type="file" id="snapFile" accept="image/*" capture="user" hidden>
+      </div>
+    </div>
+  </header>
+
+  <section id="lobby" class="wrap" style="gap:20px">
+    <p class="intro">Scegli una sala e entra. Il conto alla rovescia di <strong>5 minuti</strong> parte quando entra la prima persona. Se la sala arriva a <strong>10 persone</strong> il corso parte subito. Se tutti escono, il timer si ferma e riparte da capo.</p>
+    <div id="notice" class="notice" hidden></div>
+    <div id="grid" class="grid"></div>
+    <div id="ownerTools" class="tools" hidden>
+      <p class="label">Strumenti di prova, solo per te</p>
+      <div class="row">
+        <label><input type="checkbox" id="quick"> Timer veloce: 20 secondi invece di 5 minuti</label>
+      </div>
+      <p class="count">Se hai attivato il timer veloce, vale per la prossima sala che apri tu. Dentro la sala trovi i pulsanti per aggiungere ospiti finti.</p>
+    </div>
+  </section>
+
+  <section id="room" class="wrap" style="gap:20px" hidden>
+    <div class="room-bar">
+      <div class="room-title"><h2 id="rTitle"></h2><p id="rCoach"></p></div>
+      <button class="btn ghost" id="leave" type="button">Esci dalla sala</button>
+    </div>
+
+    <div id="stageWait" class="stage">
+      <p class="label" id="wLabel">Il corso inizia tra</p>
+      <div class="clock" id="wClock" aria-live="off">5:00</div>
+      <div class="bar"><i id="wBar"></i></div>
+      <p class="count" id="wCount"></p>
+      <div class="coach-box small"><svg id="coachWait" viewBox="0 0 400 290" role="img" aria-label="Il coach ti saluta"></svg><p class="count" id="wCoach"></p></div>
+      <div class="seats" id="seats"></div>
+    </div>
+
+    <div id="stageLive" class="stage" hidden>
+      <div class="live-head"><span class="rec">In corso</span><span class="badge-ai">Istruttore AI</span><span class="count" id="lCoach"></span></div>
+      <div class="call" id="callBox" hidden>
+        <a class="btn" id="callLink" target="_blank" rel="noopener noreferrer">Entra in videochiamata</a>
+        <p>Si apre in un'altra scheda con telecamera e microfono. La chiamata è solo per chi è in questa sala. Poi torna qui per seguire il coach.</p>
+      </div>
+      <div class="coach-box"><svg id="coachLive" viewBox="0 0 400 290" role="img" aria-label="Il coach mostra l'esercizio"></svg></div>
+      <div>
+        <p class="label">Adesso</p>
+        <p class="step-name" id="lStep"></p>
+      </div>
+      <p class="step-left" id="lLeft"></p>
+      <div class="cue"><small id="lWho"></small><span id="lCue"></span></div>
+      <div class="bar"><i id="lBar"></i></div>
+      <ul class="steps" id="lSteps"></ul>
+      <p class="count" id="lCount"></p>
+    </div>
+
+    <div id="stageDone" class="stage done-box" hidden>
+      <h3>Corso finito</h3>
+      <p id="dMsg"></p>
+      <div><button class="btn" id="back" type="button">Torna alle sale</button></div>
+    </div>
+
+    <div id="botTools" class="tools" hidden>
+      <p class="label">Strumenti di prova, solo per te</p>
+      <div class="row">
+        <button class="btn ghost" id="addBot" type="button">Aggiungi un ospite finto</button>
+        <button class="btn ghost" id="fillBots" type="button">Riempi la sala fino a 10</button>
+      </div>
+    </div>
+
+    <div><button class="btn" id="leave2" type="button">Esci dalla sala</button></div>
+  </section>
+</div>
+<div id="cam" class="cam" hidden role="dialog" aria-modal="true" aria-label="Scatta una foto">
+  <div class="cam-box">
+    <div class="cam-view" id="camView"><video id="camVideo" playsinline muted autoplay></video></div>
+    <p class="cam-msg" id="camMsg">Apro la fotocamera…</p>
+    <div class="cam-row">
+      <button class="btn" id="camShoot" type="button" hidden>Scatta</button>
+      <button class="btn" id="camPick" type="button" hidden>Scegli una foto</button>
+      <button class="btn ghost" id="camClose" type="button">Annulla</button>
+    </div>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var CAP = 10, WAIT_MS = 5 * 60 * 1000, QUICK_WAIT_MS = 20 * 1000, STALE_MS = 90 * 1000, BEAT_MS = 30 * 1000, GRACE_MS = 5000;
+
+  var ROOMS = [
+    { id: "yoga", name: "Yoga", coach: "Mira", note: "Respiro e mobilità" },
+    { id: "hiit", name: "HIIT", coach: "Rocco", note: "Cardio a intervalli" },
+    { id: "pilates", name: "Pilates", coach: "Lena", note: "Core e postura" },
+    { id: "stretching", name: "Stretching", coach: "Dario", note: "Allungamento a fine giornata" }
+  ];
+
+  var COURSES = {
+    yoga: [
+      { n: "Respiro profondo", s: 30, c: "Siediti con la schiena lunga. Inspira dal naso contando fino a quattro, espira piano contando fino a sei." },
+      { n: "Gatto e mucca", s: 40, c: "A quattro zampe, alterna schiena inarcata e schiena arrotondata seguendo il respiro." },
+      { n: "Cane a testa in giù", s: 40, c: "Spingi le mani nel tappetino e solleva il bacino. Piega le ginocchia se la schiena tira." },
+      { n: "Guerriero due", s: 40, c: "Gamba davanti piegata, braccia aperte, sguardo sulla mano anteriore. Poi cambia lato." },
+      { n: "Posizione del bambino", s: 30, c: "Siediti sui talloni e appoggia la fronte al tappetino. Lascia andare le spalle." },
+      { n: "Rilassamento", s: 30, c: "Sdraiati sulla schiena. Respira senza forzare e lascia pesare il corpo." }
+    ],
+    hiit: [
+      { n: "Jumping jack", s: 30, c: "Ritmo costante, braccia sopra la testa, atterra morbido sulle punte." },
+      { n: "Squat", s: 30, c: "Piedi larghi come le spalle, petto alto, scendi fino a che le cosce sono parallele al pavimento." },
+      { n: "Recupero", s: 20, c: "Cammina sul posto e respira. Bevi un sorso d'acqua." },
+      { n: "Mountain climber", s: 30, c: "Mani sotto le spalle, porta le ginocchia al petto una dopo l'altra, bacino basso." },
+      { n: "Affondi alternati", s: 30, c: "Passo lungo in avanti, ginocchio dietro che sfiora il pavimento, busto dritto." },
+      { n: "Plank", s: 30, c: "Avambracci a terra, corpo in linea dalla testa ai talloni. Addominali contratti." }
+    ],
+    pilates: [
+      { n: "The hundred", s: 40, c: "Sdraiato, testa e spalle sollevate, braccia che pompano piano. Inspira per cinque battiti, espira per cinque." },
+      { n: "Roll up", s: 30, c: "Sali vertebra dopo vertebra, poi scendi controllando. Niente slancio." },
+      { n: "Single leg stretch", s: 40, c: "Alterna le ginocchia al petto, mani sullo stinco, schiena ben appoggiata." },
+      { n: "Ponte", s: 40, c: "Pianta i piedi, solleva il bacino arrotolando la schiena. Stringi i glutei in alto." },
+      { n: "Sollevamento gamba laterale", s: 40, c: "Sdraiato su un fianco, gamba tesa che sale e scende senza muovere il bacino. Poi cambia lato." },
+      { n: "Plank sugli avambracci", s: 30, c: "Tieni la linea retta e respira con calma. Guarda un punto davanti alle mani." }
+    ],
+    stretching: [
+      { n: "Collo", s: 30, c: "Inclina l'orecchio verso la spalla, senza alzare la spalla. Respira e cambia lato a metà." },
+      { n: "Spalle e braccia", s: 30, c: "Porta un braccio davanti al petto e tienilo con l'altro. Cambia dopo quindici secondi." },
+      { n: "Torsione da seduto", s: 40, c: "Siediti con la schiena lunga e ruota il busto da un lato, poi dall'altro. Mai forzare." },
+      { n: "Quadricipiti", s: 40, c: "In piedi, tira un tallone verso il gluteo tenendo le ginocchia vicine. Poi cambia gamba." },
+      { n: "Retro coscia", s: 40, c: "Gamba tesa davanti, tallone a terra, piegati in avanti dal bacino con la schiena piatta." },
+      { n: "Polpacci", s: 30, c: "Mani al muro, una gamba indietro con il tallone a terra. Cambia gamba a metà." }
+    ]
+  };
+
+  function courseMs(id) { return COURSES[id].reduce(function (a, s) { return a + s.s * 1000; }, 0); }
+  function stepAt(id, el) {
+    var t = 0, steps = COURSES[id];
+    for (var i = 0; i < steps.length; i++) {
+      var end = t + steps[i].s * 1000;
+      if (el < end) return { i: i, left: end - el };
+      t = end;
+    }
+    return null;
+  }
+
+  var $ = function (s) { return document.querySelector(s); };
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function fmt(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+  function newId() { return Math.random().toString(36).slice(2, 10); }
+  function roomById(id) { return ROOMS.filter(function (r) { return r.id === id; })[0]; }
+
+  var db = null, uid = null, isOwner = false, canWrite = null, ready = false;
+  var rooms = {};          // id -> {doc, members, loaded}
+  var joined = null;       // {id, cycle, joinedAt, sawLive}
+  var done = null;         // {id, msg}
+  var viewId = null;       // id della sala aperta
+  var busy = {};
+  var cards = {};
+  var restored = false, joining = false, bootAt = Date.now();
+  var toastTimer = null;
+  var userApi = null, assetsApi = null, viewer = null, myPhotoId = null, profCache = {}, profAt = 0, photoBusy = false;
+  var ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+
+  /* ---------- foto profilo ---------- */
+  function myAvatarSrc() { return myPhotoId ? "/_blob/" + myPhotoId : (viewer && viewer.avatarUrl) || ""; }
+  function renderMyPhoto() {
+    var img = $("#myPhoto"), src = myAvatarSrc();
+    img.hidden = !src;
+    if (src && img.getAttribute("src") !== src) img.src = src;
+    var b = $("#changePhoto");
+    b.hidden = !assetsApi || !uid;
+    b.disabled = photoBusy;
+    b.textContent = photoBusy ? "Carico la foto…" : (myPhotoId ? "Cambia foto" : "Carica una tua foto");
+    $("#resetPhoto").hidden = !myPhotoId || photoBusy;
+    var sn = $("#snapPhoto");
+    sn.hidden = b.hidden || photoBusy || !CAN_SNAP;
+    sn.disabled = photoBusy;
+  }
+  var CAN_SNAP = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  var camStream = null;
+  function closeCam() {
+    if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; }
+    $("#camVideo").srcObject = null;
+    $("#cam").hidden = true;
+  }
+  async function openCam() {
+    $("#cam").hidden = false;
+    $("#camView").hidden = false;
+    $("#camShoot").hidden = true; $("#camPick").hidden = true;
+    $("#camMsg").textContent = "Apro la fotocamera… Se il telefono te lo chiede, premi Consenti.";
+    try {
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 720 } }, audio: false });
+      if ($("#cam").hidden) { closeCam(); return; }
+      var v = $("#camVideo"); v.srcObject = camStream;
+      try { await v.play(); } catch (e) {}
+      $("#camMsg").textContent = "Mettiti al centro del cerchio e premi Scatta.";
+      $("#camShoot").hidden = false;
+    } catch (e) {
+      closeCam(); $("#cam").hidden = false;
+      $("#camView").hidden = true;
+      $("#camMsg").textContent = "L'app Claude non permette di usare la fotocamera. Per scattare la foto apri questa pagina dal browser del telefono (Chrome o Safari) e riprova. Oppure scegli una foto già salvata.";
+      $("#camPick").hidden = false;
+    }
+  }
+  $("#camClose").addEventListener("click", closeCam);
+  $("#camPick").addEventListener("click", function () { closeCam(); $("#photoFile").click(); });
+  $("#camShoot").addEventListener("click", function () {
+    var v = $("#camVideo"), w = v.videoWidth, h = v.videoHeight;
+    if (!w || !h) { toast("Un attimo, la fotocamera si sta ancora accendendo."); return; }
+    var side = Math.min(w, h), out = 360, cv = document.createElement("canvas");
+    cv.width = out; cv.height = out;
+    var ctx = cv.getContext("2d");
+    ctx.translate(out, 0); ctx.scale(-1, 1);
+    ctx.drawImage(v, (w - side) / 2, (h - side) / 2, side, side, 0, 0, out, out);
+    closeCam();
+    cv.toBlob(function (b) { if (b) uploadPhotoBlob(b); else toast("Non riesco a salvare lo scatto. Riprova."); }, "image/jpeg", 0.86);
+  });
+  $("#myPhoto").addEventListener("error", function () {
+    var acc = viewer && viewer.avatarUrl;
+    if (myPhotoId && acc && this.getAttribute("src") !== acc) this.src = acc; else this.hidden = true;
+  });
+  function memberPhoto(m) {
+    if (m.bot) return "";
+    if (m.id === uid) return myAvatarSrc();
+    if (typeof m.photo === "string" && ID_RE.test(m.photo)) return "/_blob/" + m.photo;
+    return profCache[m.id] || "";
+  }
+  function refreshProfiles(ids) {
+    if (!userApi || !ids.length || Date.now() - profAt < 5000) return;
+    profAt = Date.now();
+    userApi.profiles(ids).then(function (ps) {
+      for (var k in ps) if (ps[k] && ps[k].avatarUrl) profCache[k] = ps[k].avatarUrl;
+    }).catch(function () {});
+  }
+  function setTile(s, m) {
+    var initial = m ? (m.name || "?").charAt(0).toUpperCase() : "";
+    var src = m ? memberPhoto(m) : "";
+    var key = src + "|" + initial;
+    if (s.key === key) return;
+    s.key = key;
+    s.tile.textContent = "";
+    if (src) {
+      var img = document.createElement("img");
+      img.alt = "";
+      img.addEventListener("error", function () { s.tile.textContent = initial; });
+      img.src = src;
+      s.tile.appendChild(img);
+    } else {
+      s.tile.textContent = initial;
+    }
+  }
+  function shrinkImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var side = Math.min(im.naturalWidth, im.naturalHeight), out = 360;
+        var cv = document.createElement("canvas"); cv.width = out; cv.height = out;
+        cv.getContext("2d").drawImage(im, (im.naturalWidth - side) / 2, (im.naturalHeight - side) / 2, side, side, 0, 0, out, out);
+        URL.revokeObjectURL(url);
+        cv.toBlob(function (b) { b ? resolve(b) : reject({ code: "decode" }); }, "image/jpeg", 0.86);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); reject({ code: "decode" }); };
+      im.src = url;
+    });
+  }
+  async function savePhoto(id) {
+    var old = myPhotoId;
+    myPhotoId = id; renderMyPhoto(); tick();
+    await db.doc("people/" + uid).set({ photo: id });
+    if (joined) { try { await memberRef(joined.id, uid).update({ photo: id }); } catch (e) {} }
+    if (old && old !== id && assetsApi) { assetsApi.delete(old).catch(function () {}); }
+  }
+  $("#changePhoto").addEventListener("click", function () { $("#photoFile").click(); });
+  $("#snapPhoto").addEventListener("click", openCam);
+  $("#snapFile").addEventListener("change", handlePhotoFile);
+  $("#photoFile").addEventListener("change", handlePhotoFile);
+  async function handlePhotoFile() {
+    var f = this.files && this.files[0]; this.value = "";
+    if (!f || !assetsApi || !db || !uid) return;
+    if (f.type && !/^image\//.test(f.type)) { toast("Scegli un'immagine, per esempio una foto JPG o PNG."); return; }
+    var blob;
+    try { blob = await shrinkImage(f); }
+    catch (e) { toast("Non riesco a leggere questa immagine. Prova con una foto JPG o PNG."); return; }
+    await uploadPhotoBlob(blob);
+  }
+  async function uploadPhotoBlob(blob) {
+    if (!assetsApi || !db || !uid) return;
+    photoBusy = true; renderMyPhoto();
+    try {
+      var r = await assetsApi.upload(blob, { type: "image/jpeg" });
+      await savePhoto(r.id);
+      toast("Foto aggiornata!");
+    } catch (e) {
+      var code = e && e.code;
+      if (code === "decode") toast("Non riesco a leggere questa immagine. Prova con una foto JPG o PNG.");
+      else if (code === "too_large") toast("La foto è troppo grande. Provane una più piccola.");
+      else if (code === "unsupported_type") toast((e && e.message) || "Questo tipo di file non è supportato.");
+      else toast("Non riesco a caricare la foto adesso. Riprova tra poco.");
+    } finally {
+      photoBusy = false; renderMyPhoto();
+    }
+  }
+  $("#resetPhoto").addEventListener("click", async function () {
+    try { await savePhoto(null); toast("Ora usi la foto del tuo account."); }
+    catch (e) { toast("Non riesco a cambiare la foto adesso. Riprova tra poco."); }
+  });
+
+  ROOMS.forEach(function (r) { rooms[r.id] = { doc: null, members: [], loaded: false }; });
+
+  function toast(msg) {
+    var t = $("#toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("show"); }, 3200);
+  }
+
+  function getName() {
+    var v = $("#name").value.replace(/\s+/g, " ").trim().slice(0, 14);
+    return v;
+  }
+  try { var saved = localStorage.getItem("pl-name"); if (saved) $("#name").value = saved; } catch (e) {}
+  $("#name").addEventListener("input", function () { try { localStorage.setItem("pl-name", $("#name").value); } catch (e) {} });
+
+  /* ---------- stato derivato ---------- */
+  function derive(id, now) {
+    var r = rooms[id], doc = r.doc || {};
+    var active = r.members.filter(function (m) {
+      return doc.cycle && m.cycle === doc.cycle && (m.bot || now - (m.seen || 0) < STALE_MS);
+    }).sort(function (a, b) { return (a.joinedAt - b.joinedAt) || (a.id < b.id ? -1 : 1); });
+    var n = active.length, phase = "idle";
+    if (n > 0) {
+      if (doc.phase === "live") phase = now < doc.liveEndsAt ? "live" : "ending";
+      else if (doc.phase === "waiting") phase = (n >= CAP || now >= doc.endsAt) ? "starting" : "waiting";
+    }
+    return { n: n, active: active, phase: phase, doc: doc };
+  }
+
+  /* ---------- lobby ---------- */
+  function buildLobby() {
+    var grid = $("#grid");
+    ROOMS.forEach(function (r) {
+      var card = el("article", "card");
+      var head = el("div", "card-head");
+      var t = el("div");
+      t.appendChild(el("h2", null, r.name));
+      t.appendChild(el("p", "coach", "Coach " + r.coach + " (istruttore AI) · " + r.note));
+      var pill = el("span", "pill", "Libera");
+      head.appendChild(t); head.appendChild(pill);
+      var spots = el("div", "spots"); spots.setAttribute("aria-hidden", "true");
+      var sp = [];
+      for (var i = 0; i < CAP; i++) { var s = el("span", "spot"); spots.appendChild(s); sp.push(s); }
+      var status = el("p", "status");
+      var count = el("p", "count");
+      var btn = el("button", "btn", "Entra"); btn.type = "button";
+      btn.addEventListener("click", function () { join(r.id); });
+      card.appendChild(head); card.appendChild(spots); card.appendChild(status); card.appendChild(count); card.appendChild(btn);
+      grid.appendChild(card);
+      cards[r.id] = { pill: pill, spots: sp, status: status, count: count, btn: btn };
+    });
+  }
+
+  function setStatus(node, label, big) {
+    node.textContent = "";
+    node.appendChild(document.createTextNode(label));
+    if (big != null) { node.appendChild(document.createTextNode(" ")); node.appendChild(el("b", null, big)); }
+  }
+
+  function updateCard(r, now) {
+    var c = cards[r.id], d = derive(r.id, now);
+    for (var i = 0; i < CAP; i++) c.spots[i].classList.toggle("on", i < d.n);
+    c.count.textContent = d.n + " di " + CAP + " posti occupati";
+    c.pill.className = "pill";
+    var enter = true, label = "Entra";
+    if (d.phase === "idle") {
+      c.pill.textContent = "Libera";
+      setStatus(c.status, "Il timer parte con la prima persona");
+    } else if (d.phase === "waiting") {
+      c.pill.textContent = "In attesa"; c.pill.classList.add("waiting");
+      setStatus(c.status, "Il corso inizia tra", fmt(d.doc.endsAt - now));
+      if (d.n >= CAP) { enter = false; label = "Piena"; }
+    } else if (d.phase === "starting") {
+      c.pill.textContent = "Si parte"; c.pill.classList.add("waiting");
+      setStatus(c.status, "Il corso sta per iniziare");
+      enter = false; label = d.n >= CAP ? "Piena" : "Chiusa";
+    } else if (d.phase === "live") {
+      c.pill.textContent = "In corso"; c.pill.classList.add("live");
+      setStatus(c.status, "Il corso finisce tra", fmt(d.doc.liveEndsAt - now));
+      enter = false; label = "In corso";
+    } else {
+      c.pill.textContent = "In chiusura";
+      setStatus(c.status, "La sala si sta liberando");
+      enter = false; label = "In chiusura";
+    }
+    var blocked = !ready || !uid || canWrite === false || joining;
+    c.btn.disabled = !enter || blocked;
+    c.btn.textContent = (joining && enter) ? "Entro…" : label;
+  }
+
+  /* ---------- sala ---------- */
+  var seatEls = [];
+  function buildRoomStatic() {
+    var seats = $("#seats");
+    for (var i = 0; i < CAP; i++) {
+      var seat = el("div", "seat"), tile = el("div", "tile"), nm = el("div", "nm");
+      seat.appendChild(tile); seat.appendChild(nm); seats.appendChild(seat);
+      seatEls.push({ seat: seat, tile: tile, nm: nm });
+    }
+  }
+
+  function showRoom(id) {
+    viewId = id;
+    var r = roomById(id);
+    $("#lobby").hidden = true; $("#room").hidden = false;
+    $("#rTitle").textContent = r.name;
+    $("#rCoach").textContent = "Coach " + r.coach + ", istruttore AI";
+    $("#lCoach").textContent = "Coach " + r.coach;
+    $("#lWho").textContent = "Coach " + r.coach + " dice";
+    $("#wCoach").textContent = "Coach " + r.coach + " ti aspetta qui. Intanto scaldati.";
+    var ul = $("#lSteps"); ul.textContent = "";
+    COURSES[id].forEach(function (s) {
+      var li = el("li"); li.appendChild(el("span", null, s.n)); li.appendChild(el("span", null, s.s + " s")); ul.appendChild(li);
+    });
+    window.scrollTo(0, 0);
+    updateRoom(Date.now());
+  }
+  function showLobby() {
+    viewId = null; done = null;
+    $("#room").hidden = true; $("#lobby").hidden = false;
+  }
+
+  function updateRoom(now) {
+    if (!viewId) return;
+    var id = viewId, d = derive(id, now), doc = d.doc;
+    var wait = $("#stageWait"), live = $("#stageLive"), fin = $("#stageDone");
+    $("#leave").hidden = !joined;
+    $("#leave2").hidden = !joined;
+
+    if (done && !joined) {
+      wait.hidden = true; live.hidden = true; fin.hidden = false;
+      $("#dMsg").textContent = done.msg;
+      $("#botTools").hidden = true;
+      return;
+    }
+    fin.hidden = true;
+    if (!joined) return;
+
+    // controlli sul mio posto
+    var me = d.active.filter(function (m) { return m.id === uid; })[0];
+    if (now - joined.joinedAt > GRACE_MS) {
+      if (!me) { leave(joined.sawLive ? "Il corso è finito. Grazie per esserci stato." : "Sei uscito dalla sala perché è stata riaperta. Riprova a entrare.", joined.sawLive); return; }
+      if (d.active.indexOf(me) >= CAP) { leave("La sala era già piena. Prova un'altra sala.", false); return; }
+    }
+    if (d.phase === "ending") { leave("Il corso è finito. Grazie per esserci stato.", true); return; }
+
+    // posti
+    refreshProfiles(d.active.filter(function (x) { return !x.bot && x.id !== uid; }).map(function (x) { return x.id; }));
+    for (var i = 0; i < CAP; i++) {
+      var m = d.active[i], s = seatEls[i];
+      s.seat.classList.toggle("on", !!m);
+      s.seat.classList.toggle("me", !!m && m.id === uid);
+      setTile(s, m);
+      s.nm.textContent = m ? (m.id === uid ? m.name + " (tu)" : m.name) : "";
+    }
+    $("#wCount").textContent = d.n + " di " + CAP + " posti occupati";
+    $("#botTools").hidden = !(isOwner && (d.phase === "waiting"));
+
+    if (d.phase === "live") {
+      joined.sawLive = true;
+      wait.hidden = true; live.hidden = false;
+      var cyc = String(doc.cycle || "");
+      if (/^[A-Za-z0-9]{4,32}$/.test(cyc)) {
+        var dn = getName() || "Ospite";
+        var href = "https://meet.jit.si/PalestraLive-" + id + "-" + cyc + "#userInfo.displayName=" + encodeURIComponent(JSON.stringify(dn)) + "&config.subject=" + encodeURIComponent(JSON.stringify("Palestra Live · " + roomById(id).name));
+        var a = $("#callLink");
+        if (a.getAttribute("href") !== href) a.setAttribute("href", href);
+        $("#callBox").hidden = false;
+      } else {
+        $("#callBox").hidden = true;
+      }
+      var el_ = now - doc.liveAt, st = stepAt(id, el_), steps = COURSES[id];
+      if (st) {
+        var step = steps[st.i];
+        $("#lStep").textContent = step.n;
+        $("#lLeft").textContent = fmt(st.left) + " rimasti";
+        $("#lCue").textContent = step.c;
+        var lis = $("#lSteps").children;
+        for (var k = 0; k < lis.length; k++) { lis[k].className = k < st.i ? "done" : (k === st.i ? "now" : ""); }
+      }
+      $("#lBar").style.width = Math.min(100, (el_ / courseMs(id)) * 100) + "%";
+      $("#lCount").textContent = "Corso completo tra " + fmt(doc.liveEndsAt - now) + " · " + d.n + " persone con te";
+    } else {
+      live.hidden = true; wait.hidden = false;
+      if (d.phase === "starting") {
+        $("#wLabel").textContent = d.n >= CAP ? "Sala piena" : "Tempo scaduto";
+        $("#wClock").textContent = "Si parte";
+        $("#wBar").style.width = "100%";
+      } else {
+        $("#wLabel").textContent = "Il corso inizia tra";
+        var left = doc.endsAt ? doc.endsAt - now : (joined.waitMs || doc.waitMs || WAIT_MS);
+        $("#wClock").textContent = fmt(left);
+        var total = doc.waitMs || (joined && joined.waitMs) || WAIT_MS;
+        $("#wBar").style.width = Math.min(100, Math.max(0, (1 - left / total) * 100)) + "%";
+      }
+    }
+  }
+
+  /* ---------- coach animato ---------- */
+  var SEG = { LT: 70, LN: 9, HR: 13.5, UA: 42, FA: 38, TH: 52, SH: 50, FT: 17 };
+  var B0 = { x: 200, y: 166, t: 0, h: 0, w: 0, k: 0, c: 0, a1: 6, f1: 8, a2: -6, f2: 10, l1: 2, s1: -2, l2: -2, s2: -1, p1: 0, p2: 0 };
+  function S(o) { return Object.assign({}, B0, o || {}); }
+  function F(o) { return Object.assign({}, B0, { w: 18, k: 9, a1: 10, f1: 6, a2: -10, f2: -6, l1: 4, s1: 0, l2: -4, s2: 0 }, o || {}); }
+  function M(a, o) { return Object.assign({}, a, o); }
+
+  var LOOKS = {
+    yoga: { skin: "#C98F6A", hair: "#2A1C15", top: "#1E8A6A", pant: "#24312C", shoe: "#C98F6A", style: "bun", sleeve: false, shorts: false, mat: "#8FC9B0" },
+    hiit: { skin: "#7A4B30", hair: "#15100D", top: "#D2412A", pant: "#1F262B", shoe: "#F2F2F2", style: "short", sleeve: false, shorts: true, mat: null },
+    pilates: { skin: "#EEC6A6", hair: "#D7A84A", top: "#8A6BC6", pant: "#2F2A44", shoe: "#EEC6A6", style: "pony", sleeve: true, shorts: false, mat: "#C8B8E6" },
+    stretching: { skin: "#D9A47F", hair: "#4E3221", top: "#2F6FB0", pant: "#2B3038", shoe: "#E6E9EE", style: "beard", sleeve: true, shorts: false, mat: "#A9C3E0" }
+  };
+
+  var STAND = S({ a1: 10, f1: 12, a2: -8, f2: 14 });
+  var SIT = S({ y: 252, l1: 82, s1: -160, l2: 78, s2: -155, p1: -40, p2: -40, a1: 20, f1: 30, a2: 18, f2: 32 });
+  var QUAD = S({ x: 160, y: 212, t: 72, h: 15, a1: 0, f1: 0, a2: 3, f2: -3, l1: 0, s1: -90, l2: 2, s2: -92, p1: -90, p2: -90 });
+  var DOG = S({ x: 170, y: 174, t: 130, a1: 50, f1: 0, a2: 52, f2: 0, l1: -25, s1: 0, l2: -24, s2: 0, p1: 25, p2: 25 });
+  var WAR = F({ y: 180, l1: 45, s1: -45, l2: -36, s2: 0, a1: 90, f1: 0, a2: -90, f2: 0 });
+  var CHILD = S({ x: 175, y: 240, t: 100, c: 6, a1: 84, f1: 4, a2: 86, f2: 4, l1: 62, s1: -152, l2: 64, s2: -154, p1: -90, p2: -90 });
+  var LIE = S({ x: 230, y: 257, t: -90, a1: 88, f1: 2, a2: 90, f2: 2, l1: 88, s1: 0, l2: 91, s2: 0, p1: -10, p2: 10 });
+  var SQ = S({ x: 174, y: 215, t: 40, h: -30, a1: 90, f1: 0, a2: 88, f2: 0, l1: 80, s1: -110, l2: 80, s2: -110, p1: 30, p2: 30 });
+  var MC = S({ x: 199, y: 216, t: 65, h: 20, a1: 0, f1: 0, a2: 2, f2: 0, l1: -65, s1: 0, l2: -65, s2: 0, p1: 5, p2: 5 });
+  var LUNGE = S({ y: 213, a1: 12, f1: 15, a2: -10, f2: 15 });
+  var UPR = S({ a1: 12, f1: 15, a2: -10, f2: 15 });
+  var PLANK = S({ x: 192, y: 237, t: 78, h: 15, a1: 0, f1: 90, a2: 3, f2: 88, l1: -78, s1: 0, l2: -78, s2: 0, p1: 8, p2: 8 });
+  var HUN = S({ x: 230, y: 257, t: -72, h: 20, a1: 80, f1: 0, a2: 82, f2: 0, l1: 135, s1: 0, l2: 133, s2: 0, p1: -80, p2: -80 });
+  var SLS = S({ x: 230, y: 257, t: -70, h: 25, a1: 114, f1: -8, a2: 110, f2: -6 });
+  var BR = S({ x: 230, y: 257, t: -90, a1: 88, f1: 0, a2: 90, f2: 0, l1: 140, s1: -125, l2: 138, s2: -123, p1: -15, p2: -13 });
+  var SIDE = F({ x: 230, y: 249, t: -90, a1: 45, f1: 45, a2: -90, f2: 0, l1: 92, s1: 0, l2: 90, s2: 0 });
+  var SITF = F({ y: 246, l1: 75, s1: -152, l2: -75, s2: 152, a1: 40, f1: -20, a2: -40, f2: 20 });
+  var TW = M(SITF, { w: 5, h: -10, a1: 55, f1: 10, a2: -60, f2: 30 });
+  var QD = M(STAND, { l2: -10, s2: -150, p2: -90, a2: -20, f2: 0, a1: 80, f1: 5, l1: 0, s1: 0 });
+  var HAM = S({ y: 173, t: 55, h: -15, l1: 25, s1: 0, p1: 35, l2: -5, s2: -25, p2: 30, a1: -22, f1: 0, a2: -18, f2: 0 });
+  var CALF = S({ y: 176, t: 25, h: -20, l1: 30, s1: -35, p1: 5, l2: -25, s2: 0, p2: 25, a1: 93, f1: -5, a2: 97, f2: -8 });
+  var RL = { f1: 0, f2: 0, l1: 90, l2: 90, p1: 0, p2: 0 };
+  var WAVE1 = F({ a1: 150, f1: 30, h: -6 }), WAVE2 = F({ a1: 150, f1: -15, h: -6 });
+
+  var ANIMS = {
+    saluto: [[F(), 2000], [F(), 600], [WAVE1, 350], [WAVE2, 350], [WAVE1, 350], [WAVE2, 350], [WAVE1, 500]],
+    respiro: [[M(SIT, { t: -2, h: -8, c: -2, y: 251 }), 4000], [M(SIT, { t: 3, h: 6, c: 3 }), 6000]],
+    gatto: [[M(QUAD, { c: 14, h: 45 }), 2500], [M(QUAD, { c: -12, h: -25, y: 214 }), 2500]],
+    cane: [[M(DOG, { l2: -18, s2: -22, p2: 45 }), 1500], [M(DOG, { l1: -18, s1: -22, p1: 45 }), 1500]],
+    guerriero: [[WAR, 3000], [M(WAR, { y: 183, a1: 93, a2: -93 }), 3000]],
+    bambino: [[CHILD, 3000], [M(CHILD, { c: 10, y: 238 }), 3000]],
+    riposo: [[LIE, 4000], [M(LIE, { c: -4 }), 4000]],
+    jack: [[F({ a1: 8, f1: 5, a2: -8, f2: -5, l1: 3, l2: -3 }), 450, 10], [F({ y: 172, a1: 160, f1: 10, a2: -160, f2: -10, l1: 18, l2: -18 }), 450, 10]],
+    squat: [[S({ a1: 10, f1: 10, a2: 8, f2: 10 }), 1000], [SQ, 1000]],
+    marcia: [[S({ l1: 50, s1: -70, p1: 10, a1: -25, f1: 60, a2: 30, f2: 60 }), 600], [S({ l2: 50, s2: -70, p2: 10, a2: -25, f2: 60, a1: 30, f1: 60 }), 600]],
+    climber: [[M(MC, { l1: 35, s1: -95, p1: 30 }), 350], [M(MC, { l2: 35, s2: -95, p2: 30 }), 350]],
+    affondi: [[UPR, 900], [M(LUNGE, { l1: 85, s1: -85, l2: -35, s2: -40, p2: 25 }), 900], [UPR, 900], [M(LUNGE, { l2: 85, s2: -85, l1: -35, s1: -40, p1: 25 }), 900]],
+    plank: [[PLANK, 2000], [M(PLANK, { y: 236, c: -1 }), 2000]],
+    hundred: [[HUN, 250], [M(HUN, { a1: 92, a2: 94 }), 250]],
+    rollup: [[M(LIE, M(RL, { a1: 272, a2: 274 })), 1400], [M(LIE, M(RL, { t: -35, h: 20, c: 14, a1: 125, a2: 127 })), 1400], [M(LIE, M(RL, { t: 35, h: 25, c: 16, a1: 100, a2: 102 })), 1400], [M(LIE, M(RL, { t: -35, h: 20, c: 14, a1: 125, a2: 127 })), 1400]],
+    sls: [[M(SLS, { l1: 175, s1: -85, p1: -60, l2: 120, s2: 0, p2: -60 }), 700], [M(SLS, { l2: 175, s2: -85, p2: -60, l1: 120, s1: 0, p1: -60 }), 700]],
+    ponte: [[BR, 1500], [S({ x: 228, y: 222, t: -120, h: 30, a1: 88, f1: 0, a2: 90, f2: 0, l1: 100, s1: -103, l2: 98, s2: -101, p1: 3, p2: 5 }), 1800]],
+    laterale: [[SIDE, 1000], [M(SIDE, { l1: 122 }), 1000]],
+    collo: [[F(), 1500], [F({ h: 24, a2: -14 }), 5000], [F({ h: 24, a2: -14 }), 1500]],
+    spalle: [[F(), 1500], [F({ a1: -72, f1: 0, a2: -40, f2: 120 }), 5000], [F({ a1: -72, f1: 0, a2: -40, f2: 120 }), 1500]],
+    torsione: [[SITF, 1500], [TW, 4000], [TW, 1500]],
+    quadricipiti: [[STAND, 1200], [QD, 6000], [QD, 1200]],
+    retro: [[HAM, 2500], [M(HAM, { t: 62, y: 175, a1: -15, a2: -12 }), 2500]],
+    polpacci: [[CALF, 2500], [M(CALF, { t: 28, x: 203 }), 2500]]
+  };
+  var ANIM_OF = {
+    "Respiro profondo": "respiro", "Gatto e mucca": "gatto", "Cane a testa in giù": "cane", "Guerriero due": "guerriero",
+    "Posizione del bambino": "bambino", "Rilassamento": "riposo", "Jumping jack": "jack", "Squat": "squat", "Recupero": "marcia",
+    "Mountain climber": "climber", "Affondi alternati": "affondi", "Plank": "plank", "The hundred": "hundred", "Roll up": "rollup",
+    "Single leg stretch": "sls", "Ponte": "ponte", "Sollevamento gamba laterale": "laterale", "Plank sugli avambracci": "plank",
+    "Collo": "collo", "Spalle e braccia": "spalle", "Torsione da seduto": "torsione", "Quadricipiti": "quadricipiti",
+    "Retro coscia": "retro", "Polpacci": "polpacci"
+  };
+  var FLIPS = { guerriero: 1, laterale: 1, collo: 1, spalle: 1, torsione: 1, quadricipiti: 1, polpacci: 1 };
+
+  function lerpP(a, b, e) { var o = {}; for (var key in B0) o[key] = a[key] + (b[key] - a[key]) * e; return o; }
+  function poseAt(keys, ms) {
+    var tot = 0, i;
+    for (i = 0; i < keys.length; i++) tot += keys[i][1];
+    var u = ((ms % tot) + tot) % tot;
+    for (i = 0; i < keys.length; i++) { if (u < keys[i][1] || i === keys.length - 1) break; u -= keys[i][1]; }
+    var x = Math.min(1, u / keys[i][1]), e = (1 - Math.cos(Math.PI * x)) / 2;
+    var o = lerpP(keys[i][0], keys[(i + 1) % keys.length][0], e);
+    if (keys[i][2]) o.y -= keys[i][2] * Math.sin(Math.PI * x);
+    return o;
+  }
+
+  function ad2(a, b, k) { return [a[0] + b[0] * k, a[1] + b[1] * k]; }
+  function mixP(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }
+  function f1(n) { return Math.round(n * 10) / 10; }
+  function L(a, b, col, w) { return '<line x1="' + f1(a[0]) + '" y1="' + f1(a[1]) + '" x2="' + f1(b[0]) + '" y2="' + f1(b[1]) + '" stroke="' + col + '" stroke-width="' + w + '" stroke-linecap="round"/>'; }
+  function C(p, r, col, op) { return '<circle cx="' + f1(p[0]) + '" cy="' + f1(p[1]) + '" r="' + f1(r) + '" fill="' + col + '"' + (op ? ' opacity="' + op + '"' : '') + '/>'; }
+  function shade(hex, k) {
+    var n = parseInt(hex.slice(1), 16);
+    function c(v) { return Math.round(v * (1 - k)); }
+    return "rgb(" + c(n >> 16) + "," + c((n >> 8) & 255) + "," + c(n & 255) + ")";
+  }
+
+  function solve(p) {
+    var R = Math.PI / 180;
+    function d(a) { return [Math.sin(a * R), Math.cos(a * R)]; }
+    var ut = [Math.sin(p.t * R), -Math.cos(p.t * R)], pp = [Math.cos(p.t * R), Math.sin(p.t * R)];
+    var P = [p.x, p.y], N = ad2(P, ut, SEG.LT), sb = ad2(N, ut, -5);
+    var pf = 1 - Math.min(Math.abs(p.w) / 18, 1);
+    var s = { P: P, N: N, sb: sb, pf: pf, ut: ut };
+    s.sh1 = ad2(sb, pp, p.w); s.sh2 = ad2(sb, pp, -p.w);
+    s.hp1 = ad2(P, pp, p.k); s.hp2 = ad2(P, pp, -p.k);
+    s.e1 = ad2(s.sh1, d(p.a1), SEG.UA); s.h1 = ad2(s.e1, d(p.a1 + p.f1), SEG.FA);
+    s.e2 = ad2(s.sh2, d(p.a2), SEG.UA); s.h2 = ad2(s.e2, d(p.a2 + p.f2), SEG.FA);
+    s.k1 = ad2(s.hp1, d(p.l1), SEG.TH); s.n1 = ad2(s.k1, d(p.l1 + p.s1), SEG.SH);
+    s.k2 = ad2(s.hp2, d(p.l2), SEG.TH); s.n2 = ad2(s.k2, d(p.l2 + p.s2), SEG.SH);
+    var fl = SEG.FT * (0.35 + 0.65 * pf), g2 = p.w > 9 ? -1 : 1;
+    s.f1 = ad2(s.n1, d(p.l1 + p.s1 + 90 + p.p1), fl);
+    s.f2 = ad2(s.n2, d(p.l2 + p.s2 + g2 * (90 + p.p2)), fl);
+    var ha = (p.t + p.h) * R;
+    s.uh = [Math.sin(ha), -Math.cos(ha)]; s.fc = [Math.cos(ha), Math.sin(ha)];
+    s.hc = ad2(N, s.uh, SEG.LN + SEG.HR);
+    s.mid = ad2([(P[0] + sb[0]) / 2, (P[1] + sb[1]) / 2], [-pp[0], -pp[1]], p.c * 1.6);
+    s.tw = 27 + Math.abs(p.w) * 0.95;
+    return s;
+  }
+
+  function armSvg(s, i, lk, k) {
+    var sh = s["sh" + i], e = s["e" + i], h = s["h" + i], sk = shade(lk.skin, k);
+    var o = L(sh, e, sk, 12) + L(e, h, sk, 10) + C(h, 5.4, sk);
+    if (lk.sleeve) o += L(sh, mixP(sh, e, 0.4), shade(lk.top, k), 15);
+    return o;
+  }
+  function legSvg(s, i, lk, k) {
+    var hp = s["hp" + i], kn = s["k" + i], an = s["n" + i], ft = s["f" + i];
+    var pa = shade(lk.pant, k), sk = shade(lk.skin, k), so = shade(lk.shoe, k), o = "";
+    if (lk.shorts) o += L(hp, kn, sk, 18) + L(kn, an, sk, 14) + L(hp, mixP(hp, kn, 0.6), pa, 22);
+    else o += L(hp, kn, pa, 20) + L(kn, an, pa, 15);
+    return o + L(an, ft, so, 9) + C(an, 5, so);
+  }
+  function headSvg(s, lk) {
+    var hc = s.hc, u = s.uh, fc = s.fc, pf = s.pf, r = SEG.HR, o = "", dk = "#1D1A18", lip = shade(lk.skin, 0.35);
+    if (lk.style === "pony") { var b = ad2(ad2(hc, fc, -(r - 2) * pf), u, 3); o += L(b, [b[0] - fc[0] * pf * 5, b[1] + 17], lk.hair, 7); }
+    if (lk.style === "bun") o += C(ad2(ad2(hc, u, r * 0.8 + 3 * (1 - pf)), fc, -pf * r * 0.7), 6.2, lk.hair);
+    o += C(hc, r + 1.6, lk.hair);
+    o += C(ad2(ad2(hc, fc, 2.3 * pf), u, -2.4), r - 0.4, lk.skin);
+    if (lk.style === "beard") o += C(ad2(ad2(hc, u, -7), fc, 2.5 * pf), 6.5, lk.hair, 0.85);
+    if (pf > 0.5) {
+      o += C(ad2(ad2(hc, fc, -1.5), u, -1), 2.6, shade(lk.skin, 0.12));
+      var n1 = ad2(ad2(hc, fc, r + 0.8), u, 0.5), n2 = ad2(ad2(hc, fc, r + 4.2), u, -2.2), n3 = ad2(ad2(hc, fc, r + 0.8), u, -4);
+      o += '<path d="M' + f1(n1[0]) + ' ' + f1(n1[1]) + 'L' + f1(n2[0]) + ' ' + f1(n2[1]) + 'L' + f1(n3[0]) + ' ' + f1(n3[1]) + 'Z" fill="' + lk.skin + '"/>';
+      o += C(ad2(ad2(hc, fc, 8), u, 1.5), 1.5, dk);
+      o += L(ad2(ad2(hc, fc, 8.5), u, -7), ad2(ad2(hc, fc, 11.5), u, -6.5), lip, 1.4);
+    } else {
+      o += C(ad2(ad2(hc, fc, 4.6), u, 1), 1.5, dk) + C(ad2(ad2(hc, fc, -4.6), u, 1), 1.5, dk);
+      o += L(ad2(ad2(hc, fc, 2.6), u, -6.5), ad2(ad2(hc, fc, -2.6), u, -6.5), lip, 1.4);
+    }
+    return o;
+  }
+
+  function drawCoach(svg, lk, p, o) {
+    if (!svg) return;
+    var s = solve(p), k = 0.22 * s.pf, g = "";
+    if (o.mat) g += '<rect x="58" y="266" width="284" height="5" rx="2" fill="' + o.mat + '"/>';
+    if (o.wall) g += '<rect x="304" y="30" width="18" height="240" fill="var(--line)"/>';
+    var pts = [s.P, s.N, s.hc, s.h1, s.h2, s.n1, s.n2, s.f1, s.f2, s.k1, s.k2], mn = 999, mx = -999;
+    pts.forEach(function (q) { mn = Math.min(mn, q[0]); mx = Math.max(mx, q[0]); });
+    g += '<ellipse cx="' + f1((mn + mx) / 2) + '" cy="270" rx="' + f1((mx - mn) / 2 + 12) + '" ry="5" fill="#000" opacity=".16"/>';
+    g += armSvg(s, 2, lk, k) + legSvg(s, 2, lk, k);
+    g += '<path d="M' + f1(s.P[0]) + ' ' + f1(s.P[1]) + ' Q' + f1(s.mid[0]) + ' ' + f1(s.mid[1]) + ' ' + f1(s.sb[0]) + ' ' + f1(s.sb[1]) + '" fill="none" stroke="' + lk.top + '" stroke-width="' + f1(s.tw) + '"/>';
+    var sr = (s.tw / 2) * s.pf + 8 * (1 - s.pf);
+    g += C(s.sh1, sr, lk.top) + C(s.sh2, sr, lk.top);
+    g += C(s.P, s.tw / 2 - 0.5, lk.pant);
+    g += legSvg(s, 1, lk, 0);
+    g += L(ad2(s.sb, s.ut, 6), mixP(s.N, s.hc, 0.5), lk.skin, 10);
+    g += headSvg(s, lk);
+    g += armSvg(s, 1, lk, 0);
+    svg.innerHTML = '<rect x="0" y="270" width="400" height="20" fill="var(--mat)"/><line x1="0" y1="270" x2="400" y2="270" stroke="var(--line)" stroke-width="2"/>' +
+      (o.flip ? '<g transform="translate(400 0) scale(-1 1)">' + g + '</g>' : g);
+  }
+
+  var anim = { name: null, flip: false, from: null, at: 0, last: null, drawn: 0 };
+  function animFrame() {
+    requestAnimationFrame(animFrame);
+    if (!viewId || document.hidden) return;
+    var now = Date.now();
+    if (now - anim.drawn < 33) return;
+    anim.drawn = now;
+    var id = viewId, lk = LOOKS[id];
+    if (!$("#stageLive").hidden) {
+      var doc = rooms[id].doc || {};
+      if (!doc.liveAt) return;
+      var st = stepAt(id, now - doc.liveAt);
+      if (!st) return;
+      var step = COURSES[id][st.i], name = ANIM_OF[step.n] || "respiro", ms = step.s * 1000 - st.left;
+      var flip = !!FLIPS[name] && ms > step.s * 500;
+      var p = poseAt(ANIMS[name], ms);
+      if (name !== anim.name || flip !== anim.flip) {
+        anim.from = (anim.last && name !== anim.name && flip === anim.flip) ? anim.last : null;
+        anim.at = now; anim.name = name; anim.flip = flip;
+      }
+      if (anim.from && now - anim.at < 800) p = lerpP(anim.from, p, (1 - Math.cos(Math.PI * (now - anim.at) / 800)) / 2);
+      p.y += Math.sin(now / 900) * 0.5;
+      anim.last = p;
+      drawCoach($("#coachLive"), lk, p, { flip: flip, wall: name === "polpacci", mat: lk.mat });
+    } else if (!$("#stageWait").hidden) {
+      var pw = poseAt(ANIMS.saluto, now);
+      anim.name = "saluto"; anim.flip = false; anim.last = pw;
+      drawCoach($("#coachWait"), lk, pw, { mat: lk.mat });
+    }
+  }
+
+  /* ---------- scrittura ---------- */
+  function roomRef(id) { return db.doc("rooms/" + id); }
+  function memberRef(id, u) { return db.doc("rooms/" + id + "/members/" + u); }
+
+  async function join(id) {
+    if (joining || joined) return;
+    if (!db || !uid) { toast("Apri la pagina con il tuo account per entrare."); return; }
+    var name = getName();
+    if (!name) { $("#name").focus(); toast("Scrivi il tuo nome per entrare."); return; }
+    var now = Date.now(), d = derive(id, now);
+    if (d.phase !== "idle" && d.phase !== "waiting") { toast("Il corso è già iniziato. Entra quando finisce."); return; }
+    if (d.n >= CAP) { toast("La sala è piena."); return; }
+    joining = true; restored = true; tick();
+    try {
+      var cycle = d.doc.cycle, waitMs = null;
+      if (d.n === 0) {
+        cycle = newId();
+        waitMs = $("#quick").checked && isOwner ? QUICK_WAIT_MS : WAIT_MS;
+        await roomRef(id).set({ phase: "waiting", cycle: cycle, endsAt: now + waitMs, waitMs: waitMs, liveAt: null, liveEndsAt: null });
+      }
+      await memberRef(id, uid).set({ name: name, joinedAt: now, seen: now, cycle: cycle, photo: myPhotoId || null });
+      joined = { id: id, cycle: cycle, joinedAt: now, sawLive: false, waitMs: d.n === 0 ? waitMs : null };
+      done = null;
+      showRoom(id);
+    } catch (e) {
+      toast("Non riesco a entrare adesso. Riprova tra poco.");
+    } finally {
+      joining = false;
+    }
+  }
+
+  async function leave(msg, finished) {
+    if (!joined) return;
+    var id = joined.id, wasLive = joined.sawLive; restored = true;
+    var botIds = rooms[id].members.filter(function (m) { return m.bot; }).map(function (m) { return m.id; });
+    joined = null;
+    if (finished) { done = { id: id, msg: msg || "Il corso è finito." }; }
+    else if (msg) { toast(msg); }
+    if (done) { updateRoom(Date.now()); } else { showLobby(); }
+    try { await memberRef(id, uid).delete(); } catch (e) {}
+    if (finished) {
+      for (var i = 0; i < botIds.length; i++) { try { await memberRef(id, botIds[i]).delete(); } catch (e) {} }
+    }
+  }
+
+  async function maybeStart() {
+    if (!joined || busy[joined.id]) return;
+    var id = joined.id, now = Date.now(), d = derive(id, now);
+    if (d.phase !== "starting") return;
+    busy[id] = true;
+    try {
+      var liveAt = (d.n >= CAP && now < d.doc.endsAt) ? now : d.doc.endsAt;
+      await roomRef(id).update({ phase: "live", liveAt: liveAt, liveEndsAt: liveAt + courseMs(id) });
+    } catch (e) {}
+    busy[id] = false;
+  }
+
+  async function heartbeat() {
+    if (!joined) return;
+    try { await memberRef(joined.id, uid).update({ seen: Date.now() }); } catch (e) {}
+  }
+
+  async function addBots(count) {
+    if (!joined) return;
+    var id = joined.id;
+    for (var i = 0; i < count; i++) {
+      var d = derive(id, Date.now());
+      if (d.phase !== "waiting" || d.n >= CAP) break;
+      var bid = "bot-" + newId();
+      try { await memberRef(id, bid).set({ name: "Ospite " + (d.n + 1), bot: true, joinedAt: Date.now(), seen: Date.now(), cycle: d.doc.cycle }); } catch (e) { break; }
+      await new Promise(function (r) { setTimeout(r, 120); });
+    }
+  }
+
+  /* ---------- avvio ---------- */
+  function tick() {
+    var now = Date.now();
+    ROOMS.forEach(function (r) { updateCard(r, now); });
+    updateRoom(now);
+    maybeStart();
+  }
+
+  function setNotice(msg) { var n = $("#notice"); n.hidden = !msg; n.textContent = msg || ""; }
+
+  function tryRestore() {
+    if (restored || joined || joining || !uid) return;
+    if (Date.now() - bootAt > 10000) { restored = true; return; }
+    for (var i = 0; i < ROOMS.length; i++) {
+      var id = ROOMS[i].id, r = rooms[id];
+      if (!r.loaded || !r.doc) continue;
+      var d = derive(id, Date.now());
+      var me = d.active.filter(function (m) { return m.id === uid; })[0];
+      if (me && (d.phase === "waiting" || d.phase === "live" || d.phase === "starting")) {
+        restored = true;
+        if (me.name && !getName()) $("#name").value = me.name;
+        joined = { id: id, cycle: d.doc.cycle, joinedAt: me.joinedAt - GRACE_MS, sawLive: d.phase === "live" };
+        showRoom(id);
+        return;
+      }
+    }
+  }
+
+  async function boot() {
+    buildLobby(); buildRoomStatic();
+    $("#leave").addEventListener("click", function () { leave("", false); });
+    $("#leave2").addEventListener("click", function () { leave("", false); });
+    $("#back").addEventListener("click", function () { showLobby(); });
+    $("#addBot").addEventListener("click", function () { addBots(1); });
+    $("#fillBots").addEventListener("click", function () { addBots(CAP); });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) { heartbeat(); tick(); } });
+    setInterval(tick, 1000);
+    requestAnimationFrame(animFrame);
+    setInterval(heartbeat, BEAT_MS);
+    tick();
+    setNotice("Collegamento alle sale…");
+
+    var loadTimer = setTimeout(function () { if (!ready) setNotice("Le sale non rispondono ancora. Controllo la connessione…"); }, 10000);
+
+    try {
+      var c = window.claude;
+      if (!c || !c.use) throw new Error("no-claude");
+      var res = await Promise.all([c.use("db"), c.use("user")]);
+      db = res[0]; var user = res[1];
+      if (!db) throw new Error("no-db");
+      if (user) {
+        uid = await user.id();
+        isOwner = await user.isOwner();
+        canWrite = await user.can("data.write");
+        userApi = user;
+        viewer = await user.me();
+        if (!getName() && viewer && viewer.name) { $("#name").value = viewer.name.slice(0, 14); }
+      }
+    } catch (e) {
+      clearTimeout(loadTimer);
+      setNotice("Le sale in tempo reale funzionano solo aprendo la pagina dal tuo account Claude. Qui puoi solo guardare come è fatta.");
+      return;
+    }
+
+    $("#ownerTools").hidden = !isOwner;
+    renderMyPhoto();
+    c.use("assets").then(function (a) { assetsApi = a; renderMyPhoto(); }).catch(function () {});
+    if (uid) {
+      db.doc("people/" + uid).onSnapshot(function (s) {
+        var dd = s.exists ? s.data() : null;
+        var p = dd && typeof dd.photo === "string" && ID_RE.test(dd.photo) ? dd.photo : null;
+        if (!photoBusy && p !== myPhotoId) { myPhotoId = p; renderMyPhoto(); tick(); }
+      }, function () {});
+    }
+    $("#botTools").hidden = true;
+
+    ROOMS.forEach(function (r) {
+      roomRef(r.id).onSnapshot(function (s) {
+        rooms[r.id].doc = s.exists ? s.data() : null; rooms[r.id].loaded = true; gotData(loadTimer); tryRestore(); tick();
+      }, function () { setNotice("Ho perso il collegamento con le sale. Ricarica la pagina."); });
+      db.collection("rooms/" + r.id + "/members").onSnapshot(function (s) {
+        rooms[r.id].members = s.docs.map(function (dd) { var v = Object.assign({}, dd.data() || {}); v.id = dd.id; return v; });
+        tryRestore(); tick();
+      }, function () {});
+    });
+  }
+
+  function gotData(loadTimer) {
+    if (ready) return;
+    ready = true; clearTimeout(loadTimer);
+    if (!uid) setNotice("Per entrare in una sala devi aprire la pagina con il tuo account Claude.");
+    else if (canWrite === false) setNotice("Hai accesso solo in lettura. Per entrare nelle sale serve l'accesso da collaboratore.");
+    else setNotice("");
+  }
+
+  boot();
+})();
+</script>
+
+</body></html>
