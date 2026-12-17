@@ -23,6 +23,7 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // ---------- database condiviso finto ----------
 const store = {}; // path -> data
 let pages = [];
+let roomSets = []; // registro delle scritture "set" sui documenti rooms/<sala> (per T45)
 let broadcastDelay = 0; // ms: ritarda l'arrivo dei dati dal database (solo in alcune prove)
 function broadcast() {
   const snap = JSON.stringify(store);
@@ -71,7 +72,7 @@ const MOCK = ({ uid, name, owner, canWrite, assets, avatar }) => {
 
 async function newPerson(browser, opts) {
   const ctxOpts = { viewport: opts.viewport || { width: 900, height: 900 } };
-  if (opts.camera) ctxOpts.permissions = ["camera"];
+  if (opts.camera) ctxOpts.permissions = ["camera", "microphone"];
   const ctx = await browser.newContext(ctxOpts);
   if (opts.clock) await ctx.clock.install();
   await ctx.route("**/*", (r) => {
@@ -85,7 +86,7 @@ async function newPerson(browser, opts) {
   });
   await ctx.exposeBinding("__write", (_s, op, p, d) => {
     const data = d == null ? null : JSON.parse(d);
-    if (op === "set") store[p] = data;
+    if (op === "set") { store[p] = data; if (/^rooms\/[^/]+$/.test(p)) roomSets.push({ p, data }); }
     else if (op === "update") { if (!(p in store)) return "not-found"; Object.assign(store[p], data); }
     else if (op === "delete") delete store[p];
     broadcast();
@@ -93,6 +94,13 @@ async function newPerson(browser, opts) {
   });
   const cfg = { uid: opts.uid, name: opts.name || "", owner: !!opts.owner, canWrite: opts.canWrite ?? true, assets: opts.assets ?? true, avatar: opts.avatar };
   await ctx.addInitScript(MOCK, cfg);
+  // voce del coach finta: registra i testi detti (window.__said) e le interruzioni (window.__cancels)
+  if (opts.fakeVoice) await ctx.addInitScript(() => {
+    window.__said = []; window.__cancels = 0;
+    const fake = { speaking: false, pending: false, paused: false, speak: (u) => window.__said.push({ t: u.text, lang: u.lang }), cancel: () => { window.__cancels++; },
+      pause() {}, resume() {}, getVoices: () => [], addEventListener() {}, removeEventListener() {}, onvoiceschanged: null };
+    Object.defineProperty(window, "speechSynthesis", { value: fake, configurable: true });
+  });
   if (opts.denyCamera) await ctx.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("blocked", "NotAllowedError")); });
   const page = await ctx.newPage();
   page.errors = [];
@@ -119,13 +127,22 @@ function expect(cond, msg) { if (!cond) throw new Error(msg); }
 const txt = (p, s) => p.locator(s).first().innerText();
 const vis = (p, s) => p.locator(s).first().isVisible();
 async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(roomIdx).click(); await p.waitForTimeout(500); }
+// il corso partito si salva in rooms/<sala>/live/<ciclo>: restituisce {cycle, liveAt, liveEndsAt} (il primo trovato)
+function liveDoc(room) { const k = Object.keys(store).find((x) => x.startsWith("rooms/" + room + "/live/")); return k ? Object.assign({ cycle: k.split("/").pop() }, store[k]) : null; }
+const overX = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+async function whoOver(p) {
+  return p.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && e.offsetParent !== null && ![...e.children].some((c) => c.getBoundingClientRect().right > innerWidth + 1))
+    .slice(0, 6).map((e) => (e.id ? "#" + e.id : e.tagName.toLowerCase() + "." + e.className) + "(" + Math.round(e.getBoundingClientRect().right) + ")").join(", "));
+}
+// quanti <video> nei posti stanno davvero mostrando immagini
+const liveVideos = (p) => p.evaluate(() => [...document.querySelectorAll("#seats .tile video")].filter((v) => v.videoWidth > 0).length);
 
 (async () => {
   const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 
-  await test("T01", "La lobby si apre con 4 sale e nessun errore", async () => {
+  await test("T01", "La lobby si apre con 5 sale (4 corsi + Personal trainer) e nessun errore", async () => {
     const p = await newPerson(browser, { uid: "u_a", name: "Elisa" });
-    expect((await p.locator("#grid .card").count()) === 4, "non ci sono 4 sale");
+    expect((await p.locator("#grid .card").count()) === 5, "le sale sono " + (await p.locator("#grid .card").count()) + " invece di 5");
     expect(await p.locator("#notice").isHidden(), "c'è un avviso: " + (await txt(p, "#notice")));
     expect(p.errors.length === 0, "errori: " + p.errors.join(" | "));
   });
@@ -181,7 +198,7 @@ async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(r
   await test("T07", "Caricare una foto: cambia ovunque; ripristino foto account", async () => {
     const a = await newPerson(browser, { uid: "u_a", name: "Elisa" });
     const b = await newPerson(browser, { uid: "u_b", name: "Marco" });
-    await enter(a); await enter(b);
+    // la fascia con nome e foto è nascosta dentro la sala: la foto si cambia dalla lobby
     expect(await vis(a, "#changePhoto"), "manca 'Carica una tua foto'");
     await a.setInputFiles("#photoFile", { name: "me.png", mimeType: "image/png", buffer: PNG });
     await a.waitForFunction(() => document.querySelector("#myPhoto").getAttribute("src").startsWith("/_blob/") && document.querySelector("#changePhoto").textContent === "Cambia foto", null, { timeout: 8000 }).catch(() => {});
@@ -190,9 +207,11 @@ async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(r
     const lbl = await a.textContent("#changePhoto");
     expect(lbl === "Cambia foto", "il link non dice 'Cambia foto' ma '" + lbl + "'");
     expect(await vis(a, "#resetPhoto"), "manca 'Usa la foto dell'account'");
+    await enter(a); await enter(b);
     await b.waitForTimeout(500);
     const bs = await b.locator(".seat.on .tile img").evaluateAll((l) => l.map((i) => i.getAttribute("src")));
     expect(bs.includes(src), "B non vede la nuova foto di A");
+    await a.click("#leave2"); await a.waitForTimeout(400);
     await a.click("#resetPhoto"); await a.waitForTimeout(600);
     expect((await a.getAttribute("#myPhoto", "src")).startsWith("data:"), "il ripristino non torna alla foto account");
     expect((await a.evaluate(() => window.__deleted || [])).length === 1, "la foto vecchia non è stata cancellata");
@@ -263,12 +282,17 @@ async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(r
     expect((await o.getAttribute("#callLink", "target")) === "_blank", "non si apre in un'altra scheda");
   });
 
-  await test("T16", "Con la sala piena un'altra persona non può entrare", async () => {
+  await test("T16", "Sala piena: il corso parte e per gli altri la sala torna subito libera", async () => {
     const o = await newPerson(browser, { uid: "u_o", name: "Elisa", owner: true });
     const g = await newPerson(browser, { uid: "u_g", name: "Luca" });
-    await enter(o, 0); await o.click("#fillBots"); await g.waitForTimeout(3000);
+    await enter(o, 0); await o.click("#fillBots"); await g.waitForTimeout(3500);
+    expect(await vis(o, "#stageLive"), "il corso non è partito");
     const b = g.locator("#grid .card .btn").nth(0);
-    expect(await b.isDisabled(), "il pulsante Entra è ancora attivo: " + (await b.innerText()));
+    expect(!(await b.isDisabled()) && (await b.innerText()) === "Entra", "il pulsante non è 'Entra' attivo: " + (await b.innerText()));
+    const pill = await txt(g, "#grid .card:nth-child(1) .pill");
+    expect(pill.toLowerCase() === "libera", "la sala non è 'Libera' ma '" + pill + "'");
+    const cnt = await txt(g, "#grid .card:nth-child(1) .count");
+    expect(cnt.includes("in corso adesso: 10 persone"), "conteggio: " + cnt);
   });
 
   await test("T17", "Videochiamata: ogni sala e ogni corso hanno un link diverso", async () => {
@@ -320,8 +344,8 @@ async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(r
     expect((await txt(o, "#grid .card:nth-child(4) .pill")).toLowerCase() === "libera", "la sala non torna libera: " + (await txt(o, "#grid .card:nth-child(4) .pill")));
   });
 
-  await test("T22", "Telefono: niente scorrimento in orizzontale (lobby e sala)", async () => {
-    const a = await newPerson(browser, { uid: "u_a", name: "Elisa", viewport: { width: 360, height: 740 } });
+  await test("T22", "Telefono: niente scorrimento in orizzontale (lobby, sala d'attesa e corso)", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa", owner: true, viewport: { width: 360, height: 740 } });
     const over = () => a.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect((await over()) <= 0, "la lobby esce dallo schermo di " + (await over()) + "px");
     await a.screenshot({ path: path.join(__dirname, "shot-phone-lobby.png") });
@@ -333,6 +357,12 @@ async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(r
       throw new Error("la sala esce dallo schermo di " + (await over()) + "px: " + who + " | " + kids);
     }
     await a.screenshot({ path: path.join(__dirname, "shot-phone-room.png") });
+    await a.click("#fillBots"); await a.waitForTimeout(3500);
+    expect(await vis(a, "#stageLive"), "il corso non è partito");
+    expect((await overX(a)) <= 0, "durante il corso la pagina esce dallo schermo di " + (await overX(a)) + "px: " + (await whoOver(a)));
+    await a.screenshot({ path: path.join(__dirname, "shot-phone-live.png") });
+    await a.click("#leave2"); await a.waitForTimeout(400);
+    expect((await overX(a)) <= 0, "tornando alla lobby la pagina esce dallo schermo di " + (await overX(a)) + "px");
   });
 
   await test("T23", "Sola lettura: si vede l'avviso e non si entra", async () => {
@@ -383,8 +413,8 @@ async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(r
     // e dal database: quando il corso parte, fine - inizio = 40 minuti
     const o = await newPerson(browser, { uid: "u_o", name: "Elisa", owner: true });
     await enter(o, 1); await o.click("#fillBots"); await o.waitForTimeout(3500);
-    const d = store["rooms/hiit"];
-    expect(d && d.phase === "live", "il corso non è partito: " + JSON.stringify(d));
+    const d = liveDoc("hiit");
+    expect(d && d.liveAt, "il corso non è partito (manca rooms/hiit/live/<ciclo>): " + JSON.stringify(store["rooms/hiit"]));
     expect(d.liveEndsAt - d.liveAt === 2400000, "durata nel database: " + (d.liveEndsAt - d.liveAt) + " ms");
   });
 
@@ -404,10 +434,11 @@ async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(r
     expect(lis[0].c === "now" && lis.slice(1).every((x) => x.c === ""), "classi: " + lis.map((x) => x.c).join(","));
     // dopo il riscaldamento (3 min) si passa al secondo blocco
     // salto a piccoli passi, così il "battito" di presenza (ogni 30 s) continua a partire come nella realtà
-    const target = store["rooms/yoga"].liveAt + 182000;
+    const LA = liveDoc("yoga").liveAt;
+    const target = LA + 182000;
     while ((await o.evaluate(() => Date.now())) < target - 1500) { await o.clock.fastForward(15000); await o.clock.runFor(500); }
     await o.clock.runFor(1500);
-    expect((await o.textContent("#lBlock")).startsWith(bl[1].name), "dopo 3 min blocco: " + (await o.textContent("#lBlock")) + " / " + (await o.textContent("#lLeft")) + " / trascorsi " + ((await o.evaluate(() => Date.now())) - store["rooms/yoga"].liveAt) + " ms / live " + (await vis(o, "#stageLive")) + " / err " + o.errors.join("|"));
+    expect((await o.textContent("#lBlock")).startsWith(bl[1].name), "dopo 3 min blocco: " + (await o.textContent("#lBlock")) + " / " + (await o.textContent("#lLeft")) + " / trascorsi " + ((await o.evaluate(() => Date.now())) - LA) + " ms / live " + (await vis(o, "#stageLive")) + " / err " + o.errors.join("|"));
     const c2 = await o.locator("#lSteps li").evaluateAll((l) => l.map((x) => x.className));
     expect(c2[0] === "done" && c2[1] === "now", "classi dopo 3 min: " + c2.join(","));
     expect(o.errors.length === 0, "errori: " + o.errors.join(" | "));
@@ -418,7 +449,7 @@ async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(r
     const reqs = [];
     a.on("request", (r) => reqs.push(new URL(r.url()).pathname));
     await enter(a);
-    await a.waitForSelector("#stageWait .coach-box.has3d #c3d canvas", { timeout: 20000 }).catch(() => {});
+    await a.waitForSelector("#coachBox.has3d #c3d canvas", { timeout: 20000 }).catch(() => {});
     const ok = await a.evaluate(() => { const b = document.querySelector("#coachWait").parentNode; return { has3d: b.classList.contains("has3d"), canvas: !!b.querySelector("#c3d canvas") }; });
     expect(ok.canvas, "nessun canvas 3D nel box del coach dopo 20 s");
     expect(ok.has3d, "il box del coach non ha la classe has3d");
@@ -445,12 +476,340 @@ async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(r
     const bad = [];
     for (let i = 0; i < 4; i++) {
       await enter(a, i);
-      const mins = await a.locator("#lSteps li").evaluateAll((l) => l.map((x) => parseInt(x.lastChild.textContent)));
+      const mins = await a.locator("#lSteps li").evaluateAll((l) => l.map((x) => { const t = x.lastChild.textContent; return (parseInt(t) || 0) + (t.includes("½") ? 0.5 : 0); }));
       const sum = mins.reduce((x, y) => x + y, 0);
       if (sum !== 40) bad.push((await txt(a, "#rTitle")) + ": " + mins.join("+") + "=" + sum);
       await a.click("#leave2"); await a.waitForTimeout(500);
     }
     expect(bad.length === 0, "somma diversa da 40 -> " + bad.join("; "));
+  });
+
+  await test("T30", "Inizia ora: lo vede chiunque sia in attesa; premuto, il corso parte per tutti", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa" });
+    const b = await newPerson(browser, { uid: "u_b", name: "Marco" });
+    expect(!(await vis(a, "#startNow")), "'Inizia ora' si vede già nella lobby");
+    await enter(a); await enter(b); await b.waitForTimeout(500);
+    expect(await vis(a, "#startNow") && await vis(b, "#startNow"), "'Inizia ora' non si vede a tutti e due (non proprietari)");
+    const cycle = store["rooms/yoga"].cycle;
+    await b.click("#startNow"); await a.waitForTimeout(2500);
+    expect(await vis(a, "#stageLive"), "per A il corso non è partito");
+    expect(await vis(b, "#stageLive"), "per B il corso non è partito");
+    expect(!(await vis(a, "#startNow")) && !(await vis(b, "#startNow")), "'Inizia ora' si vede ancora durante il corso");
+    const lv = store["rooms/yoga/live/" + cycle];
+    expect(lv && lv.liveEndsAt - lv.liveAt === 2400000, "manca rooms/yoga/live/<ciclo> giusto: " + JSON.stringify(lv));
+    const r = store["rooms/yoga"];
+    expect(r.phase === "idle" && r.cycle && r.cycle !== cycle && r.endsAt === null, "la sala non è tornata libera con un ciclo nuovo: " + JSON.stringify(r));
+    expect(store["rooms/yoga/members/u_a"].cycle === cycle && store["rooms/yoga/members/u_b"].cycle === cycle, "i posti di A e B non hanno più il ciclo del loro corso");
+    expect((await txt(a, "#lCount")).includes("2 persone"), "conteggio nel corso: " + (await txt(a, "#lCount")));
+    expect(a.errors.length + b.errors.length === 0, "errori: " + a.errors.concat(b.errors).join(" | "));
+  });
+
+  await test("T31", "Durante un corso la lobby mostra la sala 'Libera' e 'in corso adesso: N persone'", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa" });
+    const b = await newPerson(browser, { uid: "u_b", name: "Marco" });
+    const c = await newPerson(browser, { uid: "u_c", name: "Sara" });
+    await enter(a, 1); await enter(b, 1);
+    await a.click("#startNow"); await c.waitForTimeout(2500);
+    const pill = await txt(c, "#grid .card:nth-child(2) .pill");
+    expect(pill.toLowerCase() === "libera", "la sala non è 'Libera' ma '" + pill + "'");
+    const cnt = await txt(c, "#grid .card:nth-child(2) .count");
+    expect(cnt.startsWith("0 di 10") && cnt.includes("in corso adesso: 2 persone"), "conteggio: " + cnt);
+    const btn = c.locator("#grid .card .btn").nth(1);
+    expect(!(await btn.isDisabled()), "il pulsante Entra è disattivato: " + (await btn.innerText()));
+    // le altre sale non dicono 'in corso adesso'
+    expect(!(await txt(c, "#grid .card:nth-child(1) .count")).includes("in corso"), "una sala senza corso dice 'in corso adesso'");
+  });
+
+  await test("T32", "Chi entra dopo inizia un gruppo nuovo: il primo continua, chat e link diversi", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa" });
+    const b = await newPerson(browser, { uid: "u_b", name: "Marco" });
+    const c = await newPerson(browser, { uid: "u_c", name: "Sara" });
+    const d = await newPerson(browser, { uid: "u_d", name: "Paolo" });
+    await enter(a); await enter(b);
+    await a.fill("#chatInput", "ciao dal primo gruppo"); await a.press("#chatInput", "Enter");
+    await b.waitForFunction(() => document.querySelector("#chatList").textContent.includes("ciao dal primo gruppo"), null, { timeout: 5000 }).catch(() => {});
+    expect((await txt(b, "#chatList")).includes("ciao dal primo gruppo"), "B non vede il messaggio di A");
+    await a.click("#startNow"); await a.waitForTimeout(2000);
+    expect(await vis(a, "#stageLive"), "il corso del primo gruppo non è partito");
+    await enter(c); await c.waitForTimeout(1500);
+    expect(await vis(c, "#stageWait") && !(await vis(c, "#stageLive")), "C non è in sala d'attesa");
+    expect(/^4:5\d|^5:00/.test(await txt(c, "#wClock")), "timer di C: " + (await txt(c, "#wClock")));
+    expect((await txt(c, "#wCount")).startsWith("1 di 10"), "C vede: " + (await txt(c, "#wCount")));
+    expect(!(await txt(c, "#chatList")).includes("ciao dal primo gruppo"), "C vede la chat del primo gruppo");
+    expect((await c.getAttribute("#callLink", "href")) !== (await a.getAttribute("#callLink", "href")), "il link Jitsi di C è uguale a quello del primo gruppo");
+    expect(store["rooms/yoga/members/u_c"].cycle !== store["rooms/yoga/members/u_a"].cycle, "C ha lo stesso ciclo di A");
+    await c.fill("#chatInput", "ciao dal secondo gruppo"); await c.press("#chatInput", "Enter");
+    await c.waitForFunction(() => document.querySelector("#chatList").textContent.includes("secondo gruppo"), null, { timeout: 5000 }).catch(() => {});
+    expect((await txt(c, "#chatList")).includes("secondo gruppo"), "C non vede il proprio messaggio");
+    await a.waitForTimeout(800);
+    expect(!(await txt(a, "#chatList")).includes("secondo gruppo"), "A vede la chat del secondo gruppo");
+    expect((await txt(a, "#chatList")).includes("ciao dal primo gruppo"), "la chat del primo gruppo è sparita quando è entrata C");
+    expect(await vis(a, "#stageLive") && await vis(b, "#stageLive"), "il primo gruppo non è più nel corso");
+    expect((await txt(a, "#lCount")).includes("2 persone"), "A ora conta: " + (await txt(a, "#lCount")));
+    const cnt = await txt(d, "#grid .card:nth-child(1) .count");
+    expect(cnt.startsWith("1 di 10") && cnt.includes("in corso adesso: 2 persone"), "lobby di D: " + cnt);
+    expect((await txt(d, "#grid .card:nth-child(1) .pill")).toLowerCase() === "in attesa", "la sala per D non è 'In attesa'");
+    // dopo qualche secondo nessuno viene buttato fuori
+    await a.waitForTimeout(7000);
+    expect(await vis(a, "#stageLive") && await vis(c, "#stageWait"), "dopo 7 s qualcuno è uscito dalla sala");
+    const all = [a, b, c, d].flatMap((p) => p.errors);
+    expect(all.length === 0, "errori: " + all.join(" | "));
+  });
+
+  await test("T33", "Ricaricare la pagina durante il corso (sala già riaperta): torno nel mio corso", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa" });
+    await enter(a, 0); await a.click("#startNow"); await a.waitForTimeout(2000);
+    expect(await vis(a, "#stageLive"), "il corso non è partito");
+    await a.reload(); await a.evaluate((s) => window.__onStore(JSON.parse(s)), JSON.stringify(store)); await a.waitForTimeout(1500);
+    expect(await vis(a, "#room") && await vis(a, "#stageLive"), "dopo il ricaricamento non sono nel corso");
+    await a.waitForTimeout(7000);
+    expect(await vis(a, "#stageLive"), "dopo 7 s sono stata buttata fuori dal corso");
+  });
+
+  await test("T34", "Videochiamata nella pagina: due persone accendono la telecamera e si vedono", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa", camera: true, no3d: true });
+    const b = await newPerson(browser, { uid: "u_b", name: "Marco", camera: true, no3d: true });
+    await enter(a); await enter(b);
+    expect(await vis(a, "#callBox") && await vis(a, "#vidOn") && await vis(a, "#callLink"), "manca il riquadro videochiamata con pulsante e link Jitsi");
+    expect((await txt(a, "#vidOn")) === "Accendi la telecamera", "pulsante: " + (await txt(a, "#vidOn")));
+    expect(!(await vis(a, "#micBtn")), "il pulsante microfono si vede a telecamera spenta");
+    await a.click("#vidOn"); await b.click("#vidOn");
+    let ok = false;
+    for (let i = 0; i < 30 && !ok; i++) { await a.waitForTimeout(500); ok = (await liveVideos(a)) === 2 && (await liveVideos(b)) === 2; }
+    expect(ok, `dopo 15 s video con immagine: A ${await liveVideos(a)}, B ${await liveVideos(b)} (servono 2 e 2) | msg A: ${await txt(a, "#vidMsg")}`);
+    expect(store["rooms/yoga/members/u_a"].cam === true && store["rooms/yoga/members/u_b"].cam === true, "cam non è true nel database");
+    const cyc = store["rooms/yoga/members/u_a"].cycle;
+    expect(store["rooms/yoga/sig/" + cyc + "-u_a-u_b"], "manca il segnale rooms/yoga/sig/<ciclo>-u_a-u_b");
+    expect((await txt(a, "#vidOn")) === "Spegni la telecamera", "pulsante: " + (await txt(a, "#vidOn")));
+    // microfono
+    expect(await vis(a, "#micBtn") && (await txt(a, "#micBtn")) === "Spegni il microfono", "pulsante microfono: " + (await txt(a, "#micBtn")));
+    await a.click("#micBtn");
+    expect((await txt(a, "#micBtn")) === "Accendi il microfono", "il microfono non si spegne: " + (await txt(a, "#micBtn")));
+    // il coach resta visibile accanto ai video
+    expect(await vis(a, "#coachBox"), "il coach non si vede con la videochiamata accesa");
+    // spegnere
+    await a.click("#vidOn"); await a.waitForTimeout(3000);
+    expect((await a.locator("#seats .tile video").count()) === 0, "A spenta ha ancora " + (await a.locator("#seats .tile video").count()) + " video");
+    expect(store["rooms/yoga/members/u_a"].cam === false, "cam di A non torna false: " + store["rooms/yoga/members/u_a"].cam);
+    expect((await b.locator("#seats .tile video").count()) === 1, "B ha ancora " + (await b.locator("#seats .tile video").count()) + " video invece del solo suo");
+    expect((await txt(a, "#vidOn")) === "Accendi la telecamera" && !(await vis(a, "#micBtn")), "pulsanti di A dopo lo spegnimento sbagliati");
+    expect(!Object.keys(store).some((k) => k.startsWith("rooms/yoga/sig/")), "i segnali restano nel database dopo lo spegnimento");
+    const all = a.errors.concat(b.errors);
+    expect(all.length === 0, "errori: " + all.join(" | "));
+  });
+
+  await test("T35", "Videochiamata senza permesso della telecamera: messaggio chiaro, nessun errore", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa", denyCamera: true, no3d: true });
+    await enter(a);
+    const before = await txt(a, "#vidMsg");
+    await a.click("#vidOn"); await a.waitForTimeout(1000);
+    const m = await txt(a, "#vidMsg");
+    expect(m !== before && /telecamera/i.test(m) && m.includes("Jitsi"), "messaggio: " + m);
+    expect((await txt(a, "#vidOn")) === "Accendi la telecamera" && !(await a.locator("#vidOn").isDisabled()), "il pulsante non torna 'Accendi la telecamera' attivo");
+    expect(!store["rooms/yoga/members/u_a"].cam, "nel database risulta cam accesa");
+    expect((await a.locator("#seats .tile video").count()) === 0, "compare un video");
+    expect(a.errors.length === 0, "errori: " + a.errors.join(" | "));
+  });
+
+  await test("T36", "Disposizione: coach al centro dei posti, fascia in alto solo nella lobby", async () => {
+    const o = await newPerson(browser, { uid: "u_o", name: "Elisa", owner: true, no3d: true });
+    expect(await vis(o, ".top"), "nella lobby non si vede la fascia con nome e foto");
+    expect(!(await vis(o, "#seats")), "i posti si vedono nella lobby");
+    await enter(o, 0);
+    expect(!(await vis(o, ".top")), "dentro la sala si vede ancora la fascia con nome e foto");
+    expect(await vis(o, "#seats"), "i posti non si vedono in sala d'attesa");
+    const lay = await o.evaluate(() => ({ arena: document.querySelector("#seats").classList.contains("arena"), seats: document.querySelectorAll("#seats .seat").length, coachIn: !!document.querySelector("#seats > #coachBox") }));
+    expect(lay.arena && lay.seats === 10 && lay.coachIn, "struttura: " + JSON.stringify(lay));
+    expect(await vis(o, "#coachWait") && !(await vis(o, "#coachLive")), "in attesa deve vedersi solo il coach che saluta");
+    const box = async (s) => o.locator(s).first().boundingBox();
+    const ar = await box("#seats"), co = await box("#coachBox");
+    const cx = (r) => r.x + r.width / 2, cy = (r) => r.y + r.height / 2;
+    expect(Math.abs(cx(ar) - cx(co)) < 20 && Math.abs(cy(ar) - cy(co)) < ar.height * 0.2, "il coach non è al centro: arena " + JSON.stringify(ar) + " coach " + JSON.stringify(co));
+    // posti attorno: almeno uno sopra, uno sotto, uno a sinistra, uno a destra del coach
+    const sb = await o.locator("#seats .seat").evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+    const around = { up: sb.some((p) => p.y < co.y), down: sb.some((p) => p.y > co.y + co.height), left: sb.some((p) => p.x < co.x), right: sb.some((p) => p.x > co.x + co.width) };
+    expect(Object.values(around).every(Boolean), "i posti non sono tutti attorno al coach: " + JSON.stringify(around));
+    await o.click("#fillBots"); await o.waitForTimeout(3500);
+    expect(await vis(o, "#stageLive"), "il corso non è partito");
+    expect(await vis(o, "#seats"), "i posti spariscono durante il corso");
+    expect(await vis(o, "#coachLive") && !(await vis(o, "#coachWait")), "durante il corso deve vedersi solo il coach che fa l'esercizio");
+    expect(!(await vis(o, ".top")), "durante il corso si vede la fascia in alto");
+    await o.click("#leave2"); await o.waitForTimeout(400);
+    expect(await vis(o, ".top") && await vis(o, "#lobby"), "tornando alla lobby la fascia in alto non ricompare");
+    expect(!(await vis(o, "#seats")), "i posti restano visibili nella lobby");
+  });
+
+  await test("T37", "Inizia ora con il corso del gruppo vecchio in corso: chi aspetta nel gruppo nuovo può partire", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa" });
+    const c = await newPerson(browser, { uid: "u_c", name: "Sara" });
+    await enter(a, 2); await a.click("#startNow"); await a.waitForTimeout(2000);
+    await enter(c, 2); await c.waitForTimeout(800);
+    expect(await vis(c, "#startNow"), "C non vede 'Inizia ora'");
+    await c.click("#startNow"); await c.waitForTimeout(2500);
+    expect(await vis(c, "#stageLive"), "il corso di C non è partito");
+    expect(await vis(a, "#stageLive"), "il corso di A si è interrotto");
+    const lives = Object.keys(store).filter((k) => k.startsWith("rooms/pilates/live/"));
+    expect(lives.length === 2, "corsi salvati: " + lives.length + " invece di 2");
+    expect((await txt(a, "#grid .card:nth-child(3) .count")).includes("in corso adesso: 2 persone"), "lobby: " + (await txt(a, "#grid .card:nth-child(3) .count")));
+  });
+
+  await test("T38", "Scritta nel riquadro del coach: in attesa 'Si parte tra m:ss', nel corso esercizio e tempo rimasto", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa", no3d: true });
+    await enter(a); await a.waitForTimeout(1200);
+    const inCoach = await a.evaluate(() => !!document.querySelector("#coachBox .coach-cap #capName") && !!document.querySelector("#coachBox .coach-cap #capTime"));
+    expect(inCoach, "#capName/#capTime non sono dentro #coachBox .coach-cap");
+    const w = await a.textContent("#capName"), wt = await a.textContent("#capTime");
+    expect(/^Si parte tra (4:5\d|5:00)$/.test(w) && wt === "", "in attesa: '" + w + "' / '" + wt + "'");
+    expect(w.endsWith(await txt(a, "#wClock")), "la scritta non segue il timer: " + w + " vs " + (await txt(a, "#wClock")));
+    await a.click("#startNow"); await a.waitForTimeout(2500);
+    expect(await vis(a, "#stageLive"), "il corso non è partito");
+    const n = await a.textContent("#capName"), t = await a.textContent("#capTime");
+    expect(n && n === (await a.textContent("#lStep")), "nome esercizio '" + n + "' diverso da #lStep '" + (await a.textContent("#lStep")) + "'");
+    expect(/^\d+:\d\d$/.test(t) && (await a.textContent("#lLeft")).startsWith(t), "tempo rimasto '" + t + "' / " + (await a.textContent("#lLeft")));
+    expect(await vis(a, "#capName") && await vis(a, "#capTime"), "la scritta non si vede");
+    expect(a.errors.length === 0, "errori: " + a.errors.join(" | "));
+  });
+
+  await test("T39", "Voce del coach: parla a ogni esercizio, 'Cambia lato.' a metà, si spegne e tace, uscendo si zittisce", async () => {
+    const C = pageCourses(), st = C.COURSES.yoga;
+    expect(st[1].f && !st[0].f, "prova da rivedere: in yoga il 2° esercizio non è più 'a un lato'");
+    const o = await newPerson(browser, { uid: "u_o", name: "Elisa", clock: true, fakeVoice: true, no3d: true });
+    const said = () => o.evaluate(() => window.__said.slice());
+    expect((await txt(o, "#voiceBtn")) === "Voce accesa" && (await o.getAttribute("#voiceBtn", "aria-pressed")) === "true", "all'inizio la voce non è accesa");
+    await enter(o, 0); await o.click("#startNow"); await o.clock.runFor(3000);
+    expect(await vis(o, "#stageLive"), "il corso non è partito");
+    let s = await said();
+    expect(s.length >= 1 && s[s.length - 1].t === st[0].n + ". " + st[0].c, "primo esercizio, detto: " + JSON.stringify(s.map((x) => x.t)));
+    expect(s.every((x) => x.lang === "it-IT"), "lingua: " + s.map((x) => x.lang).join(","));
+    const LA = liveDoc("yoga").liveAt;
+    const goTo = async (ms) => { while ((await o.evaluate(() => Date.now())) < LA + ms - 1500) { await o.clock.fastForward(10000); await o.clock.runFor(500); } await o.clock.runFor(2000); };
+    await goTo(st[0].s * 1000 + 500);
+    s = await said();
+    expect(s.some((x) => x.t.startsWith(st[1].n + ". " + st[1].c)), "secondo esercizio non detto: " + JSON.stringify(s.map((x) => x.t)));
+    await goTo(st[0].s * 1000 + st[1].s * 500 + 1000);
+    s = await said();
+    expect(s[s.length - 1].t === "Cambia lato.", "a metà dell'esercizio a un lato ha detto: " + JSON.stringify(s.slice(-2).map((x) => x.t)));
+    // spengo
+    const c0 = await o.evaluate(() => window.__cancels);
+    await o.click("#voiceBtn");
+    expect((await txt(o, "#voiceBtn")) === "Voce spenta" && (await o.getAttribute("#voiceBtn", "aria-pressed")) === "false", "il pulsante non dice 'Voce spenta'");
+    expect((await o.evaluate(() => localStorage.getItem("pl-voice"))) === "off", "la scelta non è salvata");
+    expect((await o.evaluate(() => window.__cancels)) > c0, "spegnendo non interrompe la voce");
+    const n0 = (await said()).length;
+    await goTo(st[0].s * 1000 + st[1].s * 1000 + 1000);
+    expect((await o.textContent("#lStep")) === st[2].n, "non sono al 3° esercizio: " + (await o.textContent("#lStep")));
+    expect((await said()).length === n0, "con la voce spenta ha parlato: " + JSON.stringify((await said()).slice(n0).map((x) => x.t)));
+    // riaccendo
+    await o.click("#voiceBtn");
+    s = await said();
+    expect((await txt(o, "#voiceBtn")) === "Voce accesa" && s[s.length - 1].t === "Voce del coach accesa.", "riaccendendo: " + JSON.stringify(s.slice(-1)));
+    // uscendo zittisce
+    const c1 = await o.evaluate(() => window.__cancels);
+    await o.click("#leave2"); await o.clock.runFor(500);
+    expect((await o.evaluate(() => window.__cancels)) > c1, "uscendo dalla sala la voce non viene interrotta");
+    expect(o.errors.length === 0, "errori: " + o.errors.join(" | "));
+  });
+
+  await test("T40", "Voce spenta resta spenta dopo il ricaricamento e il coach non parla", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa", fakeVoice: true, no3d: true });
+    await enter(a); await a.click("#voiceBtn");
+    expect((await txt(a, "#voiceBtn")) === "Voce spenta", "non si spegne");
+    await a.click("#leave2"); await a.waitForTimeout(400);
+    await a.reload(); await a.evaluate((s) => window.__onStore(JSON.parse(s)), JSON.stringify(store)); await a.waitForTimeout(800);
+    expect((await a.textContent("#voiceBtn")) === "Voce spenta" && (await a.getAttribute("#voiceBtn", "aria-pressed")) === "false", "dopo il ricaricamento la voce è di nuovo accesa");
+    await enter(a); await a.click("#startNow"); await a.waitForTimeout(2500);
+    expect(await vis(a, "#stageLive"), "il corso non è partito");
+    const s = await a.evaluate(() => window.__said);
+    expect(s.length === 0, "con la voce spenta ha detto: " + JSON.stringify(s.map((x) => x.t)));
+  });
+
+  await test("T41", "Sala Personal trainer: si entra subito, 5 posti, niente coach/timer/corso, videochiamata e chat", async () => {
+    const o = await newPerson(browser, { uid: "u_o", name: "Elisa", owner: true, no3d: true });
+    const g = await newPerson(browser, { uid: "u_g", name: "Luca" });
+    const card = "#grid .card:nth-child(5)";
+    expect((await txt(o, card + " h2")).toLowerCase() === "personal trainer", "la 5ª sala non è 'Personal trainer': " + (await txt(o, card + " h2")));
+    expect((await o.locator(card + " .spot").count()) === 5, "pallini: " + (await o.locator(card + " .spot").count()));
+    expect((await txt(o, card + " .pill")).toLowerCase() === "libera", "pill: " + (await txt(o, card + " .pill")));
+    await enter(o, 4); await o.waitForTimeout(800);
+    expect(await vis(o, "#room") && (await txt(o, "#rTitle")).toLowerCase() === "personal trainer", "non sono entrata nella sala Personal trainer");
+    expect(store["rooms/personal"] && store["rooms/personal"].phase === "open", "rooms/personal: " + JSON.stringify(store["rooms/personal"]));
+    expect(await vis(o, "#ptBox") && (await txt(o, "#ptCount")).startsWith("1 persona su 5"), "#ptBox/#ptCount: " + (await txt(o, "#ptCount")));
+    const seatsVis = await o.locator("#seats .seat").evaluateAll((l) => l.filter((e) => e.offsetParent !== null).length);
+    expect(await vis(o, "#seats") && seatsVis === 5, "posti visibili: " + seatsVis + " invece di 5");
+    for (const s of ["#coachBox", "#stageWait", "#stageLive", "#startBox", "#botTools", "#wClock"]) expect(!(await vis(o, s)), s + " si vede nella sala Personal trainer");
+    expect(await vis(o, "#callBox") && await vis(o, "#vidOn") && await vis(o, "#callLink"), "manca la videochiamata");
+    expect(/^https:\/\/meet\.jit\.si\/PalestraLive-personal-[a-z0-9]+#/.test(await o.getAttribute("#callLink", "href")), "link Jitsi: " + (await o.getAttribute("#callLink", "href")));
+    expect(await vis(o, "#chatBox"), "manca la chat");
+    await g.waitForTimeout(500);
+    expect((await txt(g, card + " .pill")) === "Lezione in corso", "per gli altri la scheda dice: " + (await txt(g, card + " .pill")));
+    expect((await txt(g, card + " .count")).startsWith("1 di 5"), "conteggio: " + (await txt(g, card + " .count")));
+    await enter(g, 4); await o.waitForTimeout(800);
+    expect((await txt(o, "#ptCount")).startsWith("2 persone su 5"), "con 2 persone: " + (await txt(o, "#ptCount")));
+    expect((await o.locator("#seats .seat.on").count()) === 2, "posti occupati visti: " + (await o.locator("#seats .seat.on").count()));
+    await o.waitForTimeout(7000); // nessuno parte, nessuno viene buttato fuori
+    expect(await vis(o, "#ptBox") && await vis(g, "#ptBox") && !(await vis(o, "#stageLive")), "dopo 7 s qualcosa è cambiato");
+    expect(!Object.keys(store).some((k) => k.startsWith("rooms/personal/live/")), "è partito un corso nella sala Personal trainer");
+    expect(o.errors.length + g.errors.length === 0, "errori: " + o.errors.concat(g.errors).join(" | "));
+  });
+
+  await test("T42", "Sala Personal trainer: videochiamata tra due persone", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa", camera: true, no3d: true });
+    const b = await newPerson(browser, { uid: "u_b", name: "Trainer", camera: true, no3d: true });
+    await enter(a, 4); await enter(b, 4);
+    await a.click("#vidOn"); await b.click("#vidOn");
+    let ok = false;
+    for (let i = 0; i < 30 && !ok; i++) { await a.waitForTimeout(500); ok = (await liveVideos(a)) === 2 && (await liveVideos(b)) === 2; }
+    expect(ok, `dopo 15 s video con immagine: A ${await liveVideos(a)}, B ${await liveVideos(b)} | msg: ${await txt(a, "#vidMsg")}`);
+    expect(a.errors.length + b.errors.length === 0, "errori: " + a.errors.concat(b.errors).join(" | "));
+  });
+
+  await test("T43", "Sala Personal trainer piena (5): la sesta persona non entra", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa" });
+    const f = await newPerson(browser, { uid: "u_f", name: "Sesta" });
+    await enter(a, 4);
+    const cyc = store["rooms/personal"].cycle;
+    // altre 4 persone vere (dati scritti direttamente nel database finto)
+    for (let i = 1; i <= 4; i++) store["rooms/personal/members/u_x" + i] = { name: "Persona " + i, joinedAt: Date.now() + i, seen: Date.now(), cycle: cyc, photo: null };
+    broadcast(); await f.waitForTimeout(1500);
+    const btn = f.locator("#grid .card .btn").nth(4);
+    expect(await btn.isDisabled() && (await btn.innerText()) === "Piena", "la sesta persona vede: '" + (await btn.innerText()) + "' disabled=" + (await btn.isDisabled()));
+    expect((await txt(f, "#grid .card:nth-child(5) .count")).startsWith("5 di 5"), "conteggio: " + (await txt(f, "#grid .card:nth-child(5) .count")));
+    // anche se il pulsante fosse ancora attivo (dati in arrivo), entrare viene rifiutato
+    await f.evaluate(() => { const b = document.querySelectorAll("#grid .card .btn")[4]; b.disabled = false; b.click(); });
+    await f.waitForTimeout(800);
+    expect(await vis(f, "#lobby") && !(await vis(f, "#room")), "la sesta persona è entrata");
+    expect((await txt(f, "#toast")).includes("La sala è piena"), "messaggio: " + (await txt(f, "#toast")));
+    expect(!store["rooms/personal/members/u_f"], "la sesta persona ha un posto nel database");
+    expect((await txt(a, "#ptCount")).startsWith("5 persone su 5"), "A vede: " + (await txt(a, "#ptCount")));
+  });
+
+  await test("T44", "Da Personal trainer a una sala normale: coach e 10 posti tornano; niente scorrimento a 360 px", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa", no3d: true, viewport: { width: 360, height: 740 } });
+    expect((await overX(a)) <= 0, "la lobby con 5 sale esce dallo schermo di " + (await overX(a)) + "px: " + (await whoOver(a)));
+    await enter(a, 4);
+    expect((await overX(a)) <= 0, "la sala Personal trainer esce dallo schermo di " + (await overX(a)) + "px: " + (await whoOver(a)));
+    await a.screenshot({ path: path.join(__dirname, "shot-phone-personal.png") });
+    await a.click("#leave2"); await a.waitForTimeout(400);
+    await enter(a, 0); await a.waitForTimeout(500);
+    const seatsVis = await a.locator("#seats .seat").evaluateAll((l) => l.filter((e) => e.offsetParent !== null).length);
+    expect(seatsVis === 10, "nella sala Yoga si vedono " + seatsVis + " posti invece di 10");
+    expect(await vis(a, "#coachBox") && await vis(a, "#stageWait") && !(await vis(a, "#ptBox")), "il coach o il timer non tornano (o resta #ptBox)");
+    expect((await a.locator("#lSteps li").count()) > 0, "l'elenco dei blocchi è vuoto");
+    expect(a.errors.length === 0, "errori: " + a.errors.join(" | "));
+  });
+
+  await test("T45", "Quando il corso parte con più persone vere, la sala viene riaperta una volta sola (un solo ciclo nuovo)", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa", owner: true, no3d: true });
+    const ps = [a];
+    for (let i = 0; i < 3; i++) ps.push(await newPerson(browser, { uid: "u_b" + i, name: "Amica" + i, no3d: true }));
+    for (const p of ps) await enter(p, 0);
+    roomSets = [];
+    await a.click("#fillBots"); await a.waitForTimeout(4000);
+    for (const p of ps) expect(await vis(p, "#stageLive"), "qualcuno non è nel corso");
+    const resets = roomSets.filter((x) => x.p === "rooms/yoga" && x.data.phase === "idle");
+    const cycles = [...new Set(resets.map((x) => x.data.cycle))];
+    // se la sala viene riaperta più volte con cicli diversi, chi entra nel frattempo può essere buttato fuori ("La sala è stata riaperta")
+    expect(cycles.length === 1, "la sala è stata riaperta " + resets.length + " volte con " + cycles.length + " cicli diversi");
   });
 
   await browser.close();

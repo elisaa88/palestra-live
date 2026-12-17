@@ -587,7 +587,7 @@
   };
 
   function courseMs(id) { return COURSES[id].reduce(function (a, s) { return a + s.s * 1000; }, 0); }
-  function minLabel(s) { var m = Math.floor(s / 60), r = s % 60; return (r >= 30 ? (m ? m + "½" : "½") : String(m)) + " min"; }
+  function minLabel(s) { var h = Math.round(s / 30), m = Math.floor(h / 2); return (h % 2 ? (m ? m + "½" : "½") : String(m)) + " min"; }
   function blocksOf(id) {
     var out = [], t = 0;
     COURSES[id].forEach(function (s, i) {
@@ -1515,7 +1515,9 @@
     try {
       var liveAt = (now_ || now < d.doc.endsAt) ? now : d.doc.endsAt;
       try {
-        await db.doc("rooms/" + id + "/live/" + cycle).set({ liveAt: liveAt, liveEndsAt: liveAt + courseMs(id) });
+        var known = lives[id][cycle];
+        if (known && known.liveAt) liveAt = known.liveAt; // già partito: non riscrivo l'orario
+        else await db.doc("rooms/" + id + "/live/" + cycle).set({ liveAt: liveAt, liveEndsAt: liveAt + courseMs(id) });
       } catch (e1) { // regole del database non ancora aggiornate: parte come prima, nella stessa sala
         await roomRef(id).update({ phase: "live", liveAt: liveAt, liveEndsAt: liveAt + courseMs(id) });
         busy[id] = false; tick(); return;
@@ -1523,12 +1525,23 @@
       lives[id][cycle] = lives[id][cycle] || { liveAt: liveAt, liveEndsAt: liveAt + courseMs(id) };
       // una sala uguale, libera, subito disponibile per chi arriva
       if ((rooms[id].doc || {}).cycle === cycle) {
-        await roomRef(id).set({ phase: "idle", cycle: newId(), endsAt: null, waitMs: null, liveAt: null, liveEndsAt: null });
+        await roomRef(id).set({ phase: "idle", cycle: nextCycle(cycle), endsAt: null, waitMs: null, liveAt: null, liveEndsAt: null });
       }
     } catch (e) { if (now_) toast("Non riesco a far partire il corso. Riprova."); }
     busy[id] = false; tick();
   }
-  function maybeStart() { startCourse(false); }
+  // a far partire il corso allo scadere del timer è solo la prima persona vera entrata (gli altri aspettano)
+  function maybeStart() {
+    if (!joined) return;
+    var d = derive(joined.id, Date.now()), first = d.active.filter(function (m) { return !m.bot; })[0];
+    if (first && first.id === uid) startCourse(false);
+  }
+  // nuovo ciclo ricavato dal vecchio: se più persone riaprono la sala insieme, scrivono lo stesso valore
+  function nextCycle(c) {
+    var h1 = 0x811c9dc5, h2 = 7, str = String(c) + "next";
+    for (var i = 0; i < str.length; i++) { h1 = Math.imul(h1 ^ str.charCodeAt(i), 16777619) >>> 0; h2 = (Math.imul(h2, 31) + str.charCodeAt(i)) >>> 0; }
+    return (h1.toString(36) + h2.toString(36)).replace(/[^a-z0-9]/g, "").slice(0, 8).padEnd(8, "0");
+  }
 
   async function heartbeat() {
     if (!joined) return;
