@@ -131,6 +131,8 @@
   .coach-cap b { background: var(--room); color: var(--on-room); font-family: var(--font-display); font-weight: 700; font-size: clamp(.9rem, 3.6vw, 1.35rem); line-height: 1.15; padding: 4px 10px; border-radius: 10px; max-width: 100%; overflow-wrap: anywhere; }
   .coach-cap span { background: rgba(23,23,28,.78); color: #fff; font-weight: 600; font-size: clamp(.8rem, 3.2vw, 1rem); padding: 3px 9px; border-radius: 999px; font-variant-numeric: tabular-nums; }
   .coach-cap b:empty, .coach-cap span:empty { display: none; }
+  .voice { position: absolute; right: 8px; bottom: 8px; z-index: 2; border: 0; border-radius: 999px; background: rgba(23,23,28,.78); color: #fff; font-size: .8rem; font-weight: 600; padding: 6px 12px; min-height: 32px; }
+  .voice[aria-pressed="false"] { background: rgba(255,255,255,.85); color: #17171C; }
   #c3d canvas { touch-action: auto; }
 
   .live-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -225,7 +227,7 @@
     </div>
 
     <div class="arena" id="seats" hidden>
-      <div class="coach-box" id="coachBox"><svg id="coachWait" viewBox="0 0 400 290" role="img" aria-label="Il coach ti saluta"></svg><svg id="coachLive" viewBox="0 0 400 290" role="img" aria-label="Il coach mostra l'esercizio" style="display:none"></svg><div class="coach-cap" id="coachCap" aria-live="off"><b id="capName"></b><span id="capTime"></span></div></div>
+      <div class="coach-box" id="coachBox"><svg id="coachWait" viewBox="0 0 400 290" role="img" aria-label="Il coach ti saluta"></svg><svg id="coachLive" viewBox="0 0 400 290" role="img" aria-label="Il coach mostra l'esercizio" style="display:none"></svg><div class="coach-cap" id="coachCap" aria-live="off"><b id="capName"></b><span id="capTime"></span></div><button class="voice" id="voiceBtn" type="button" aria-pressed="true">Voce accesa</button></div>
     </div>
 
     <div id="stageWait" class="stage">
@@ -1017,6 +1019,7 @@
         $("#lStep").textContent = step.n;
         $("#capName").textContent = step.n;
         $("#capTime").textContent = fmt(st.left);
+        coachVoice(id, st, step, nx);
         $("#lLeft").textContent = fmt(st.left) + " rimasti" + (nx ? " · poi: " + nx.n : "");
         $("#lCue").textContent = step.c;
         var lis = $("#lSteps").children, bls = blocksOf(id);
@@ -1275,6 +1278,37 @@
     }
   }
 
+  /* ---------- voce del coach (sintesi vocale del browser) ---------- */
+  var voice = { on: true, said: null, voices: null };
+  try { voice.on = localStorage.getItem("pl-voice") !== "off"; } catch (e) {}
+  function renderVoice() { var b = $("#voiceBtn"); b.textContent = voice.on ? "Voce accesa" : "Voce spenta"; b.setAttribute("aria-pressed", voice.on ? "true" : "false"); }
+  function itVoice() {
+    if (!window.speechSynthesis) return null;
+    var vs = speechSynthesis.getVoices() || [];
+    return vs.filter(function (v) { return /^it/i.test(v.lang); })[0] || null;
+  }
+  function say(text) {
+    if (!voice.on || !window.speechSynthesis || document.hidden) return;
+    try {
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "it-IT"; u.rate = 1; var v = itVoice(); if (v) u.voice = v;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  // da chiamare a ogni aggiornamento durante il corso: parla all'inizio di ogni esercizio e a metà per cambiare lato
+  function coachVoice(id, st, step, nx) {
+    if (!joined) return;
+    var half = step.f && (step.s * 1000 - st.left) > step.s * 500;
+    var key = joined.cycle + ":" + st.i + (half ? ":h" : "");
+    if (voice.said === key) return;
+    var first = voice.said == null;
+    voice.said = key;
+    if (first && step.s * 1000 - st.left > 4000) return; // entrato a esercizio già iniziato: aspetto il prossimo
+    if (half) { say("Cambia lato."); return; }
+    say(step.n + ". " + step.c + (nx && step.a === "recupero" ? " Poi: " + nx.n + "." : ""));
+  }
+
   /* ---------- videochiamata dentro la pagina (WebRTC tra i presenti, segnali nel database) ---------- */
   var RTC_CFG = { iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }] };
   var vid = { stream: null, on: false, mic: true, peers: {}, sigs: {}, busy: false };
@@ -1430,6 +1464,8 @@
     var myCycle = joined.cycle;
     var botIds = rooms[id].members.filter(function (m) { return m.bot && m.cycle === myCycle; }).map(function (m) { return m.id; });
     vidStop(true);
+    if (window.speechSynthesis) try { speechSynthesis.cancel(); } catch (e) {}
+    voice.said = null;
     joined = null;
     if (finished) { done = { id: id, msg: msg || "Il corso è finito." }; }
     else if (msg) { toast(msg); }
@@ -1518,6 +1554,12 @@
     $("#addBot").addEventListener("click", function () { addBots(1); });
     $("#fillBots").addEventListener("click", function () { addBots(CAP); });
     $("#startNow").addEventListener("click", function () { startCourse(true); });
+    renderVoice();
+    $("#voiceBtn").addEventListener("click", function () {
+      voice.on = !voice.on; try { localStorage.setItem("pl-voice", voice.on ? "on" : "off"); } catch (e) {}
+      renderVoice();
+      if (voice.on) say("Voce del coach accesa."); else if (window.speechSynthesis) speechSynthesis.cancel();
+    });
     $("#vidOn").addEventListener("click", function () { if (vid.on) vidStop(false); else vidStart(); });
     $("#micBtn").addEventListener("click", function () { setMic(!vid.mic); });
     document.addEventListener("visibilitychange", function () { if (!document.hidden) { heartbeat(); tick(); } });
