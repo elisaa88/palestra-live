@@ -135,6 +135,16 @@
   .coach-box.small svg { max-height: 230px; }
   .coach-box p { padding: 6px 12px 10px; }
 
+  .chat { background: var(--surface); border: 2px solid var(--line); border-radius: 2px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .chat-list { max-height: 280px; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+  .chat-empty { color: var(--muted); font-size: .9rem; margin: auto 0; }
+  .msg { max-width: 85%; align-self: flex-start; background: var(--mat); border-radius: 10px 10px 10px 2px; padding: 6px 10px; overflow-wrap: anywhere; }
+  .msg.mine { align-self: flex-end; background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-radius: 10px 10px 2px 10px; }
+  .msg-head { display: flex; gap: 8px; align-items: baseline; font-size: .75rem; color: var(--muted); }
+  .msg-head b { color: var(--ink); font-weight: 600; }
+  .chat-form { display: flex; gap: 8px; }
+  .chat-form input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 2px; padding: 9px 12px; }
+  .chat-form input:focus { border-color: var(--accent); outline: none; }
   .cam { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; padding: 16px; }
   .cam-box { background: var(--surface); border-radius: 4px; padding: 16px; width: min(100%, 420px); display: flex; flex-direction: column; gap: 12px; }
   .cam-view { position: relative; width: 100%; aspect-ratio: 1; background: #000; border-radius: 50%; overflow: hidden; }
@@ -234,6 +244,15 @@
       </div>
     </div>
 
+    <div id="chatBox" class="chat" hidden>
+      <p class="label">Chat della sala</p>
+      <div id="chatList" class="chat-list" aria-live="polite"></div>
+      <form id="chatForm" class="chat-form" autocomplete="off">
+        <input id="chatInput" maxlength="200" placeholder="Scrivi un messaggio…" aria-label="Scrivi un messaggio">
+        <button class="btn" type="submit">Invia</button>
+      </form>
+    </div>
+
     <div><button class="btn" id="leave2" type="button">Esci dalla sala</button></div>
   </section>
 </div>
@@ -326,6 +345,46 @@
   var toastTimer = null;
   var userApi = null, assetsApi = null, viewer = null, myPhotoId = null, profCache = {}, profAt = 0, photoBusy = false;
   var ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+
+  /* ---------- chat della sala ---------- */
+  var chats = {}, chatKey = null, chatForceScroll = false, chatLastSent = 0;
+  function hhmm(t) { var d = new Date(Number(t) || 0); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+  function renderChat() {
+    if (!viewId || !joined) return;
+    var cyc = (rooms[viewId].doc || {}).cycle;
+    var msgs = (chats[viewId] || []).filter(function (m) { return m.cycle === cyc && typeof m.text === "string" && m.text; })
+      .sort(function (a, b) { return ((Number(a.at) || 0) - (Number(b.at) || 0)) || (a.id < b.id ? -1 : 1); }).slice(-80);
+    var key = viewId + "|" + msgs.map(function (m) { return m.id; }).join(",");
+    if (key === chatKey) return;
+    chatKey = key;
+    var list = $("#chatList"), atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+    list.textContent = "";
+    if (!msgs.length) { list.appendChild(el("p", "chat-empty", "Nessun messaggio. Saluta la sala!")); return; }
+    msgs.forEach(function (m) {
+      var mine = m.uid === uid, box = el("div", "msg" + (mine ? " mine" : "")), head = el("div", "msg-head");
+      head.appendChild(el("b", null, mine ? "Tu" : (String(m.name || "").slice(0, 14) || "Qualcuno")));
+      head.appendChild(el("span", null, hhmm(m.at)));
+      box.appendChild(head);
+      box.appendChild(el("div", "msg-text", m.text.slice(0, 200)));
+      list.appendChild(box);
+    });
+    if (atBottom || chatForceScroll) list.scrollTop = list.scrollHeight;
+    chatForceScroll = false;
+  }
+  async function sendChat() {
+    if (!joined || !db || !uid) return;
+    var inp = $("#chatInput"), t = inp.value.replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!t) return;
+    if (Date.now() - chatLastSent < 1000) { toast("Piano piano: al massimo un messaggio al secondo."); return; }
+    chatLastSent = Date.now(); inp.value = ""; chatForceScroll = true;
+    try {
+      await db.doc("rooms/" + joined.id + "/chat/" + Date.now().toString(36) + newId()).set({ uid: uid, name: getName() || "Ospite", text: t, at: Date.now(), cycle: joined.cycle });
+    } catch (e) {
+      if (!inp.value) inp.value = t;
+      toast("Messaggio non inviato. Riprova.");
+    }
+  }
+  $("#chatForm").addEventListener("submit", function (e) { e.preventDefault(); sendChat(); });
 
   /* ---------- foto profilo ---------- */
   function myAvatarSrc() { return myPhotoId ? "/_blob/" + myPhotoId : (viewer && viewer.avatarUrl) || ""; }
@@ -572,7 +631,7 @@
   }
 
   function showRoom(id) {
-    viewId = id;
+    viewId = id; chatKey = null; chatForceScroll = true;
     var r = roomById(id);
     $("#lobby").hidden = true; $("#room").hidden = false;
     $("#rTitle").textContent = r.name;
@@ -596,6 +655,8 @@
     if (!viewId) return;
     var id = viewId, d = derive(id, now), doc = d.doc;
     var wait = $("#stageWait"), live = $("#stageLive"), fin = $("#stageDone");
+    $("#chatBox").hidden = !joined;
+    renderChat();
     $("#leave").hidden = !joined;
     $("#leave2").hidden = !joined;
 
@@ -893,6 +954,7 @@
         cycle = newId();
         waitMs = $("#quick").checked && isOwner ? QUICK_WAIT_MS : WAIT_MS;
         await roomRef(id).set({ phase: "waiting", cycle: cycle, endsAt: now + waitMs, waitMs: waitMs, liveAt: null, liveEndsAt: null });
+        (chats[id] || []).forEach(function (m) { if (m.cycle !== cycle) db.doc("rooms/" + id + "/chat/" + m.id).delete().catch(function () {}); });
       }
       await memberRef(id, uid).set({ name: name, joinedAt: now, seen: now, cycle: cycle, photo: myPhotoId || null });
       joined = { id: id, cycle: cycle, joinedAt: now, sawLive: false, waitMs: d.n === 0 ? waitMs : null };
@@ -1028,6 +1090,10 @@
       roomRef(r.id).onSnapshot(function (s) {
         rooms[r.id].doc = s.exists ? s.data() : null; rooms[r.id].loaded = true; gotData(loadTimer); tryRestore(); tick();
       }, function () { setNotice("Ho perso il collegamento con le sale. Ricarica la pagina."); });
+      db.collection("rooms/" + r.id + "/chat").onSnapshot(function (s) {
+        chats[r.id] = s.docs.map(function (dd) { var v = Object.assign({}, dd.data() || {}); v.id = dd.id; return v; });
+        renderChat();
+      }, function () {});
       db.collection("rooms/" + r.id + "/members").onSnapshot(function (s) {
         rooms[r.id].members = s.docs.map(function (dd) { var v = Object.assign({}, dd.data() || {}); v.id = dd.id; return v; });
         tryRestore(); tick();
