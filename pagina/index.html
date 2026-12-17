@@ -133,6 +133,10 @@
   .coach-box { background: linear-gradient(180deg, var(--surface), var(--mat)); border: 2px solid var(--line); border-radius: 2px; overflow: hidden; }
   .coach-box svg { display: block; width: 100%; height: auto; max-height: 380px; }
   .coach-box.small svg { max-height: 230px; }
+  .coach-box { position: relative; }
+  .coach-box.has3d svg { visibility: hidden; }
+  #c3d { position: absolute; inset: 0; }
+  #c3d canvas { touch-action: auto; }
   .coach-box p { padding: 6px 12px 10px; }
 
   .chat { background: var(--surface); border: 2px solid var(--line); border-radius: 2px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -216,7 +220,7 @@
       <div class="live-head"><span class="rec">In corso</span><span class="badge-ai">Istruttore AI</span><span class="count" id="lCoach"></span></div>
       <div class="coach-box"><svg id="coachLive" viewBox="0 0 400 290" role="img" aria-label="Il coach mostra l'esercizio"></svg></div>
       <div>
-        <p class="label">Adesso</p>
+        <p class="label" id="lBlock">Adesso</p>
         <p class="step-name" id="lStep"></p>
       </div>
       <p class="step-left" id="lLeft"></p>
@@ -445,42 +449,113 @@
     { id: "stretching", name: "Stretching", coach: "Dario", note: "Allungamento a fine giornata" }
   ];
 
+  /* Corsi da 40 minuti: riscaldamento 3', parte centrale a blocchi, defaticamento/stretching 3'.
+     Ogni passo: n nome, s secondi, c consiglio del coach, a movimento del coach 3D, b blocco, f = cambia lato a metà. */
+  var X = {
+    marcia: ["Marcia sul posto", "Solleva le ginocchia e muovi le braccia. Respira con calma."],
+    corsa: ["Corsa leggera sul posto", "Passi piccoli e veloci sulle punte, spalle rilassate."],
+    braccia: ["Cerchi con le braccia", "Braccia aperte, disegna cerchi piccoli e poi grandi, avanti e indietro."],
+    anche: ["Cerchi con il bacino", "Mani sui fianchi, ginocchia morbide: disegna cerchi ampi con il bacino."],
+    torsione: ["Rotazioni del busto", "Piedi fermi, ruota il busto a destra e a sinistra lasciando andare le braccia."],
+    jack: ["Jumping jack", "Ritmo costante, braccia sopra la testa, atterra morbido sulle punte."],
+    squat: ["Squat", "Piedi larghi come le spalle, petto alto, scendi fino a che le cosce sono parallele al pavimento."],
+    climber: ["Mountain climber", "Mani sotto le spalle, porta le ginocchia al petto una dopo l'altra, bacino basso."],
+    affondi: ["Affondi alternati", "Passo lungo in avanti, ginocchio dietro che sfiora il pavimento, busto dritto."],
+    affondi_lat: ["Affondi laterali", "Passo largo di lato, piega quella gamba e spingi indietro il bacino. Alterna i lati."],
+    piegamenti: ["Piegamenti", "Mani sotto le spalle, corpo dritto. Se serve, appoggia le ginocchia."],
+    burpee: ["Burpee", "Giù in plank, su con un saltello e braccia in alto. Vai al tuo ritmo."],
+    plank: ["Plank sugli avambracci", "Avambracci a terra, corpo in linea dalla testa ai talloni. Addominali contratti."],
+    plank_braccia: ["Plank a braccia tese", "Mani sotto le spalle, corpo dritto, guarda il tappetino davanti alle mani."],
+    recupero: ["Recupero", "Cammina sul posto e respira. Bevi un sorso d'acqua."],
+    respiro: ["Respiro profondo", "Siediti con la schiena lunga. Inspira dal naso contando fino a quattro, espira piano contando fino a sei."],
+    montagna: ["Posizione della montagna", "In piedi, piedi uniti, peso distribuito bene. Allunga la schiena verso l'alto."],
+    saluto: ["Braccia al cielo", "Inspira e porta le braccia sopra la testa, sguardo verso le mani."],
+    piegamento: ["Piegamento in avanti", "Espira e piegati dal bacino, ginocchia morbide, testa che pende rilassata."],
+    cobra: ["Cobra", "A pancia in giù, mani sotto le spalle: solleva il petto tenendo i gomiti vicini al corpo."],
+    cane: ["Cane a testa in giù", "Spingi le mani nel tappetino e solleva il bacino. Piega le ginocchia se la schiena tira."],
+    gatto: ["Gatto e mucca", "A quattro zampe, alterna schiena inarcata e schiena arrotondata seguendo il respiro."],
+    bambino: ["Posizione del bambino", "Siediti sui talloni e appoggia la fronte al tappetino. Lascia andare le spalle."],
+    guerriero: ["Guerriero due", "Gamba davanti piegata, braccia aperte, sguardo sulla mano anteriore. A metà cambia lato."],
+    triangolo: ["Triangolo", "Gambe larghe e tese, scendi di lato verso la gamba davanti, braccio opposto verso il cielo. A metà cambia lato."],
+    albero: ["Albero", "In equilibrio su una gamba, piede dell'altra sull'interno coscia, mani al petto. A metà cambia gamba."],
+    riposo: ["Rilassamento finale", "Sdraiata sulla schiena, braccia aperte. Respira senza forzare e lascia pesare il corpo."],
+    torsione_terra: ["Torsione a terra", "Sdraiata, ginocchia piegate che cadono da un lato, sguardo dall'altro. A metà cambia lato."],
+    hundred: ["The hundred", "Testa e spalle sollevate, braccia che pompano piano. Inspira per cinque battiti, espira per cinque."],
+    rollup: ["Roll up", "Sali vertebra dopo vertebra, poi scendi controllando. Niente slancio."],
+    slstretch: ["Single leg stretch", "Alterna le ginocchia al petto, mani sullo stinco, schiena ben appoggiata."],
+    ponte: ["Ponte", "Pianta i piedi, solleva il bacino arrotolando la schiena. Stringi i glutei in alto."],
+    laterale: ["Gamba laterale", "Sdraiata su un fianco, gamba tesa che sale e scende senza muovere il bacino. A metà cambia lato."],
+    superman: ["Superman", "A pancia in giù, solleva insieme braccia e gambe, sguardo verso il tappetino."],
+    crunch: ["Crunch", "Ginocchia piegate, solleva le spalle espirando, mento lontano dal petto."],
+    deadbug: ["Dead bug", "Sdraiata, braccia e ginocchia in alto: allunga braccio e gamba opposti, schiena sempre a terra."],
+    collo: ["Allungamento del collo", "Inclina l'orecchio verso la spalla, senza alzare la spalla. A metà cambia lato."],
+    spalle: ["Spalle", "Porta un braccio davanti al petto e tienilo con l'altro. A metà cambia braccio."],
+    tricipiti: ["Tricipiti", "Mano dietro la nuca, l'altra spinge piano il gomito. A metà cambia braccio."],
+    petto: ["Apertura del petto", "Mani intrecciate dietro la schiena, apri le spalle e solleva lo sterno."],
+    quadricipiti: ["Quadricipiti", "In piedi, tira un tallone verso il gluteo tenendo le ginocchia vicine. A metà cambia gamba."],
+    retro: ["Retro coscia", "Gamba tesa davanti, tallone a terra, piegati in avanti dal bacino con la schiena piatta. A metà cambia gamba."],
+    polpacci: ["Polpacci", "Una gamba indietro con il tallone a terra, spingi il peso in avanti. A metà cambia gamba."],
+    farfalla: ["Farfalla", "Seduta, piante dei piedi unite, lascia scendere le ginocchia. Schiena lunga."],
+    torsione_seduta: ["Torsione da seduta", "Schiena lunga, ruota il busto da un lato aiutandoti con le mani. A metà cambia lato."]
+  };
+  var SIDES = { guerriero: 1, triangolo: 1, albero: 1, torsione_terra: 1, laterale: 1, collo: 1, spalle: 1, tricipiti: 1, quadricipiti: 1, retro: 1, polpacci: 1, torsione_seduta: 1 };
+  function course(blocks) {
+    var out = [];
+    blocks.forEach(function (bl) {
+      for (var r = 0; r < (bl[2] || 1); r++) {
+        bl[1].forEach(function (it) {
+          var x = X[it[0]];
+          out.push({ n: x[0], s: it[1], c: x[1], a: it[0], b: bl[0] + (bl[2] > 1 ? " · giro " + (r + 1) + " di " + bl[2] : ""), f: !!SIDES[it[0]] });
+        });
+      }
+    });
+    return out;
+  }
+  var WORK = function (list, on, off) { var o = []; list.forEach(function (a) { o.push([a, on]); o.push(["recupero", off]); }); return o; };
   var COURSES = {
-    yoga: [
-      { n: "Respiro profondo", s: 30, c: "Siediti con la schiena lunga. Inspira dal naso contando fino a quattro, espira piano contando fino a sei." },
-      { n: "Gatto e mucca", s: 40, c: "A quattro zampe, alterna schiena inarcata e schiena arrotondata seguendo il respiro." },
-      { n: "Cane a testa in giù", s: 40, c: "Spingi le mani nel tappetino e solleva il bacino. Piega le ginocchia se la schiena tira." },
-      { n: "Guerriero due", s: 40, c: "Gamba davanti piegata, braccia aperte, sguardo sulla mano anteriore. Poi cambia lato." },
-      { n: "Posizione del bambino", s: 30, c: "Siediti sui talloni e appoggia la fronte al tappetino. Lascia andare le spalle." },
-      { n: "Rilassamento", s: 30, c: "Sdraiati sulla schiena. Respira senza forzare e lascia pesare il corpo." }
-    ],
-    hiit: [
-      { n: "Jumping jack", s: 30, c: "Ritmo costante, braccia sopra la testa, atterra morbido sulle punte." },
-      { n: "Squat", s: 30, c: "Piedi larghi come le spalle, petto alto, scendi fino a che le cosce sono parallele al pavimento." },
-      { n: "Recupero", s: 20, c: "Cammina sul posto e respira. Bevi un sorso d'acqua." },
-      { n: "Mountain climber", s: 30, c: "Mani sotto le spalle, porta le ginocchia al petto una dopo l'altra, bacino basso." },
-      { n: "Affondi alternati", s: 30, c: "Passo lungo in avanti, ginocchio dietro che sfiora il pavimento, busto dritto." },
-      { n: "Plank", s: 30, c: "Avambracci a terra, corpo in linea dalla testa ai talloni. Addominali contratti." }
-    ],
-    pilates: [
-      { n: "The hundred", s: 40, c: "Sdraiato, testa e spalle sollevate, braccia che pompano piano. Inspira per cinque battiti, espira per cinque." },
-      { n: "Roll up", s: 30, c: "Sali vertebra dopo vertebra, poi scendi controllando. Niente slancio." },
-      { n: "Single leg stretch", s: 40, c: "Alterna le ginocchia al petto, mani sullo stinco, schiena ben appoggiata." },
-      { n: "Ponte", s: 40, c: "Pianta i piedi, solleva il bacino arrotolando la schiena. Stringi i glutei in alto." },
-      { n: "Sollevamento gamba laterale", s: 40, c: "Sdraiato su un fianco, gamba tesa che sale e scende senza muovere il bacino. Poi cambia lato." },
-      { n: "Plank sugli avambracci", s: 30, c: "Tieni la linea retta e respira con calma. Guarda un punto davanti alle mani." }
-    ],
-    stretching: [
-      { n: "Collo", s: 30, c: "Inclina l'orecchio verso la spalla, senza alzare la spalla. Respira e cambia lato a metà." },
-      { n: "Spalle e braccia", s: 30, c: "Porta un braccio davanti al petto e tienilo con l'altro. Cambia dopo quindici secondi." },
-      { n: "Torsione da seduto", s: 40, c: "Siediti con la schiena lunga e ruota il busto da un lato, poi dall'altro. Mai forzare." },
-      { n: "Quadricipiti", s: 40, c: "In piedi, tira un tallone verso il gluteo tenendo le ginocchia vicine. Poi cambia gamba." },
-      { n: "Retro coscia", s: 40, c: "Gamba tesa davanti, tallone a terra, piegati in avanti dal bacino con la schiena piatta." },
-      { n: "Polpacci", s: 30, c: "Mani al muro, una gamba indietro con il tallone a terra. Cambia gamba a metà." }
-    ]
+    hiit: course([
+      ["Riscaldamento", [["marcia", 60], ["braccia", 40], ["anche", 40], ["corsa", 40]]],
+      ["Circuito cardio", WORK(["jack", "squat", "climber", "affondi"], 40, 20).concat([["recupero", 60]]), 3],
+      ["Circuito forza", WORK(["burpee", "piegamenti", "affondi_lat", "plank_braccia"], 40, 20).concat([["recupero", 60]]), 3],
+      ["Addominali", [["plank", 60], ["recupero", 20], ["deadbug", 60], ["recupero", 20], ["superman", 60], ["recupero", 20]]],
+      ["Defaticamento e stretching", [["marcia", 40], ["quadricipiti", 40], ["retro", 40], ["petto", 30], ["respiro", 30]]]
+    ]),
+    yoga: course([
+      ["Riscaldamento", [["respiro", 60], ["collo", 40], ["gatto", 80]]],
+      ["Saluto al sole", [["montagna", 20], ["saluto", 20], ["piegamento", 25], ["plank_braccia", 20], ["cobra", 25], ["cane", 30]], 4],
+      ["Posizioni in piedi", [["guerriero", 120], ["triangolo", 120], ["albero", 120]]],
+      ["Forza ed equilibrio", [["montagna", 40], ["piegamento", 60], ["plank", 60], ["cane", 120], ["ponte", 90], ["bambino", 60]]],
+      ["Posizioni a terra", [["farfalla", 120], ["torsione_seduta", 120], ["gatto", 90], ["cobra", 60], ["bambino", 90], ["torsione_terra", 120], ["ponte", 90]]],
+      ["Rilassamento", [["respiro", 60], ["riposo", 120]]]
+    ]),
+    pilates: course([
+      ["Riscaldamento", [["respiro", 40], ["collo", 40], ["gatto", 60], ["spalle", 40]]],
+      ["Core", [["hundred", 60], ["rollup", 60], ["slstretch", 60], ["crunch", 60], ["deadbug", 60], ["bambino", 30]], 3],
+      ["Gambe e glutei", [["ponte", 90], ["laterale", 120], ["ponte", 60], ["squat", 60]]],
+      ["Schiena e postura", [["superman", 60], ["cobra", 60], ["bambino", 40], ["plank", 60], ["cane", 60]]],
+      ["Stabilità", [["plank_braccia", 60], ["deadbug", 60], ["superman", 40], ["bambino", 40], ["torsione_terra", 120], ["ponte", 120]]],
+      ["Defaticamento e stretching", [["bambino", 60], ["farfalla", 60], ["riposo", 60]]]
+    ]),
+    stretching: course([
+      ["Riscaldamento", [["marcia", 60], ["braccia", 60], ["anche", 60]]],
+      ["Collo, spalle e braccia", [["collo", 90], ["spalle", 90], ["tricipiti", 90], ["petto", 90], ["torsione", 90]]],
+      ["Gambe in piedi", [["quadricipiti", 120], ["retro", 120], ["polpacci", 120], ["affondi_lat", 90], ["piegamento", 90]]],
+      ["Anche e schiena a terra", [["farfalla", 120], ["torsione_seduta", 120], ["gatto", 90], ["bambino", 120], ["cobra", 90], ["cane", 120], ["torsione_terra", 120], ["ponte", 90]]],
+      ["Mobilità", [["anche", 60], ["torsione", 60], ["respiro", 60]]],
+      ["Rilassamento", [["respiro", 60], ["riposo", 120]]]
+    ])
   };
 
   function courseMs(id) { return COURSES[id].reduce(function (a, s) { return a + s.s * 1000; }, 0); }
+  function blocksOf(id) {
+    var out = [], t = 0;
+    COURSES[id].forEach(function (s, i) {
+      var name = s.b.split(" · ")[0], last = out[out.length - 1];
+      if (!last || last.name !== name) out.push(last = { name: name, s: 0, from: i });
+      last.s += s.s; last.to = i;
+    });
+    return out;
+  }
   function stepAt(id, el) {
     var t = 0, steps = COURSES[id];
     for (var i = 0; i < steps.length; i++) {
@@ -805,8 +880,8 @@
     $("#lWho").textContent = "Coach " + r.coach + " dice";
     $("#wCoach").textContent = "Coach " + r.coach + " ti aspetta qui. Intanto scaldati.";
     var ul = $("#lSteps"); ul.textContent = "";
-    COURSES[id].forEach(function (s) {
-      var li = el("li"); li.appendChild(el("span", null, s.n)); li.appendChild(el("span", null, s.s + " s")); ul.appendChild(li);
+    blocksOf(id).forEach(function (bl) {
+      var li = el("li"); li.appendChild(el("span", null, bl.name)); li.appendChild(el("span", null, Math.round(bl.s / 60) + " min")); ul.appendChild(li);
     });
     window.scrollTo(0, 0);
     updateRoom(Date.now());
@@ -870,11 +945,13 @@
       var el_ = now - doc.liveAt, st = stepAt(id, el_), steps = COURSES[id];
       if (st) {
         var step = steps[st.i];
+        var nx = steps[st.i + 1];
+        $("#lBlock").textContent = step.b;
         $("#lStep").textContent = step.n;
-        $("#lLeft").textContent = fmt(st.left) + " rimasti";
+        $("#lLeft").textContent = fmt(st.left) + " rimasti" + (nx ? " · poi: " + nx.n : "");
         $("#lCue").textContent = step.c;
-        var lis = $("#lSteps").children;
-        for (var k = 0; k < lis.length; k++) { lis[k].className = k < st.i ? "done" : (k === st.i ? "now" : ""); }
+        var lis = $("#lSteps").children, bls = blocksOf(id);
+        for (var k = 0; k < lis.length; k++) { lis[k].className = st.i > bls[k].to ? "done" : (st.i >= bls[k].from ? "now" : ""); }
       }
       $("#lBar").style.width = Math.min(100, (el_ / courseMs(id)) * 100) + "%";
       $("#lCount").textContent = "Corso completo tra " + fmt(doc.liveEndsAt - now) + " · " + d.n + " persone con te";
@@ -958,15 +1035,6 @@
     retro: [[HAM, 2500], [M(HAM, { t: 62, y: 175, a1: -15, a2: -12 }), 2500]],
     polpacci: [[CALF, 2500], [M(CALF, { t: 28, x: 203 }), 2500]]
   };
-  var ANIM_OF = {
-    "Respiro profondo": "respiro", "Gatto e mucca": "gatto", "Cane a testa in giù": "cane", "Guerriero due": "guerriero",
-    "Posizione del bambino": "bambino", "Rilassamento": "riposo", "Jumping jack": "jack", "Squat": "squat", "Recupero": "marcia",
-    "Mountain climber": "climber", "Affondi alternati": "affondi", "Plank": "plank", "The hundred": "hundred", "Roll up": "rollup",
-    "Single leg stretch": "sls", "Ponte": "ponte", "Sollevamento gamba laterale": "laterale", "Plank sugli avambracci": "plank",
-    "Collo": "collo", "Spalle e braccia": "spalle", "Torsione da seduto": "torsione", "Quadricipiti": "quadricipiti",
-    "Retro coscia": "retro", "Polpacci": "polpacci"
-  };
-  var FLIPS = { guerriero: 1, laterale: 1, collo: 1, spalle: 1, torsione: 1, quadricipiti: 1, polpacci: 1 };
 
   function lerpP(a, b, e) { var o = {}; for (var key in B0) o[key] = a[key] + (b[key] - a[key]) * e; return o; }
   function poseAt(keys, ms) {
@@ -1070,6 +1138,38 @@
   }
 
   var anim = { name: null, flip: false, from: null, at: 0, last: null, drawn: 0 };
+  // coach 3D (file coach3d.js + coach.glb accanto alla pagina); se non si carica resta il coach disegnato
+  var A2D = { corsa: "marcia", braccia: "saluto", anche: "marcia", torsione: "marcia", affondi_lat: "affondi", piegamenti: "plank", burpee: "squat",
+    plank_braccia: "plank", recupero: "marcia", montagna: "respiro", saluto: "saluto", piegamento: "retro", cobra: "plank", triangolo: "guerriero",
+    albero: "guerriero", torsione_terra: "riposo", slstretch: "sls", superman: "riposo", crunch: "hundred", deadbug: "hundred", tricipiti: "spalle",
+    petto: "spalle", farfalla: "respiro", torsione_seduta: "torsione" };
+  function anim2d(a) { return ANIMS[a] && a !== "torsione" ? a : (A2D[a] || "respiro"); }
+  var c3d = { state: "idle", coach: null, box: null };
+  function coach3dOn(svgSel, lk) {
+    if (c3d.state === "fail") return false;
+    if (c3d.state === "idle") {
+      c3d.state = "loading";
+      var t = document.createElement("canvas");
+      if (!(t.getContext("webgl2") || t.getContext("webgl"))) { c3d.state = "fail"; return false; }
+      var holder = document.createElement("div"); holder.id = "c3d";
+      c3d.holder = holder;
+      import("./coach3d.js").then(function (m) {
+        var box = document.querySelector(svgSel).parentNode; box.appendChild(holder);
+        return m.createCoach(holder, "./coach.glb", { mat: lk.mat });
+      }).then(function (c) { c3d.coach = c; c3d.state = "ok"; })
+        .catch(function (e) { console.warn("coach 3D non disponibile", e); c3d.state = "fail"; if (holder.parentNode) holder.remove(); });
+      return false;
+    }
+    if (c3d.state !== "ok") return false;
+    var box = document.querySelector(svgSel).parentNode;
+    if (c3d.holder.parentNode !== box) {
+      var old = c3d.holder.parentNode; if (old) old.classList.remove("has3d");
+      box.appendChild(c3d.holder);
+    }
+    box.classList.add("has3d");
+    if (c3d.mat !== lk.mat) { c3d.mat = lk.mat; c3d.coach.setMat(lk.mat); }
+    return true;
+  }
   function animFrame() {
     requestAnimationFrame(animFrame);
     if (!viewId || document.hidden) return;
@@ -1082,8 +1182,10 @@
       if (!doc.liveAt) return;
       var st = stepAt(id, now - doc.liveAt);
       if (!st) return;
-      var step = COURSES[id][st.i], name = ANIM_OF[step.n] || "respiro", ms = step.s * 1000 - st.left;
-      var flip = !!FLIPS[name] && ms > step.s * 500;
+      var step = COURSES[id][st.i], ms = step.s * 1000 - st.left;
+      var flip = !!step.f && ms > step.s * 500;
+      if (coach3dOn("#coachLive", lk)) { c3d.coach.render(step.a, ms, flip); return; }
+      var name = anim2d(step.a);
       var p = poseAt(ANIMS[name], ms);
       if (name !== anim.name || flip !== anim.flip) {
         anim.from = (anim.last && name !== anim.name && flip === anim.flip) ? anim.last : null;
@@ -1094,6 +1196,7 @@
       anim.last = p;
       drawCoach($("#coachLive"), lk, p, { flip: flip, wall: name === "polpacci", mat: lk.mat });
     } else if (!$("#stageWait").hidden) {
+      if (coach3dOn("#coachWait", lk)) { c3d.coach.render("saluto_attesa", now, false); return; }
       var pw = poseAt(ANIMS.saluto, now);
       anim.name = "saluto"; anim.flip = false; anim.last = pw;
       drawCoach($("#coachWait"), lk, pw, { mat: lk.mat });
