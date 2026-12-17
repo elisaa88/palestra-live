@@ -1,6 +1,6 @@
 # Palestra Live – Documento di business
 
-Redatto da: Giovanna (project manager) · Data: 17/12/2026 · Versione 1.0
+Redatto da: Giovanna (project manager) · Data: 17/12/2026 · Versione 1.1 (17/12/2026: nuove funzioni)
 
 ## Visione
 Una palestra virtuale dove allenarsi in compagnia, da casa, in piccoli gruppi guidati da un coach animato.
@@ -13,14 +13,18 @@ Si entra in una sala, si aspetta qualche minuto che arrivino gli altri e si fa i
 
 ## Proposta di valore
 - **Gratis e senza installare nulla**: basta un browser (o l'app Claude) e un account.
-- **In compagnia**: sale da 10 persone, chat e videochiamata per vedersi e salutarsi.
+- **In compagnia**: sale da 10 persone, chat e videochiamata dentro la pagina, con il coach al centro e i posti intorno.
+- **Lezioni private**: sala Personal trainer fino a 5 persone, solo videochiamata e chat, sempre aperta.
+- **Coach che parla**: dice in italiano l'esercizio e come si fa; la voce si può spegnere.
 - **Lezione pronta**: 4 corsi (Yoga, HIIT, Pilates, Stretching) già strutturati, con riscaldamento e defaticamento.
-- **Senza attese lunghe**: massimo 5 minuti di attesa, o subito se la sala si riempie.
+- **Senza attese lunghe**: massimo 5 minuti, subito se la sala si riempie o se qualcuno preme "Inizia ora"; chi arriva tardi trova la sala già libera.
 
 ## Funzioni principali (dettaglio in docs/requisiti.md)
-Lobby con 4 sale e coach · nome obbligatorio · sale da 10 posti con conto alla rovescia di 5 minuti ·
-corso da 40 minuti a blocchi con esercizio, tempo rimasto e prossimo esercizio · coach 3D animato (con ripiego disegnato) ·
-foto profilo (account, caricata o scattata) · chat della sala · videochiamata Jitsi · strumenti di prova per la proprietaria.
+Lobby con 4 sale dei corsi + sala Personal trainer (5 posti) · stile moderno con un colore per sala · nome obbligatorio ·
+sale da 10 posti con conto alla rovescia di 5 minuti e "Inizia ora" · sala di nuovo libera appena parte un corso ·
+corso da 40 minuti a blocchi · coach 3D al centro con i posti intorno, nome dell'esercizio e tempo scritti nel suo riquadro ·
+voce del coach (italiano, accesa/spenta) · foto profilo (account, caricata o scattata) · chat della sala ·
+videochiamata dentro la pagina (telecamera e microfono on/off), Jitsi come riserva · strumenti di prova per la proprietaria.
 
 ## Servizi usati e costi
 | Servizio | A cosa serve | Costo |
@@ -28,7 +32,9 @@ foto profilo (account, caricata o scattata) · chat della sala · videochiamata 
 | Artefatto Claude | Versione nell'app Claude (dati, utente, file) | incluso nell'abbonamento Claude |
 | Firebase, piano Spark | Accesso con Google e database (Firestore), foto piccole comprese | gratuito entro i limiti (circa 50.000 letture e 20.000 scritture al giorno, 1 GB di dati) |
 | GitHub Pages | Pubblicazione del sito | gratuito |
-| Jitsi Meet (meet.jit.si) | Videochiamata di gruppo | gratuito |
+| Videochiamata nella pagina (WebRTC del browser) | Video tra le persone della sala, collegate direttamente | gratuito (i segnali passano dal database: contano nelle quote Firebase) |
+| Sintesi vocale del browser | Voce del coach | gratuito |
+| Jitsi Meet (meet.jit.si) | Videochiamata di riserva | gratuito |
 
 Costo attuale: **0 €**. Se le persone crescono molto, i limiti gratuiti di Firebase sono il primo punto da tenere d'occhio
 (si può passare al piano Blaze, a consumo, solo se serve).
@@ -42,6 +48,9 @@ Costo attuale: **0 €**. Se le persone crescono molto, i limiti gratuiti di Fir
 | Persone sconosciute nella chat o in chiamata | messaggi sgradevoli | regole di comportamento; in futuro segnalazione/blocco |
 | Infortuni durante gli esercizi | danno alla persona | avviso "allenati secondo le tue condizioni, consulta un medico" |
 | Coach 3D pesante su telefoni vecchi | pagina lenta | ripiego automatico sul coach disegnato |
+| Videochiamata nella pagina: si vedono gli altri solo accendendo la propria telecamera; su alcune reti può non collegarsi | meno persone in video | spiegarlo nella sala; Jitsi come riserva |
+| Sala Personal trainer aperta a chiunque | estranei in una lezione privata | valutare accesso su invito |
+| Dati vecchi nel database (segnali della chiamata, ospiti finti) e cancellazioni permesse a tutti | spreco di quote, dati rovinabili | pulizia automatica; regole più strette |
 | Regole del database non incollate o vecchie | dati non protetti | ricontrollarle in console dopo ogni modifica |
 
 ## Privacy (GDPR)
