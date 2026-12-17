@@ -41,6 +41,18 @@ service cloud.firestore {
         allow delete: if signedIn();
       }
 
+      // Segnali della videochiamata tra due persone (a chiama, b risponde)
+      match /sig/{sid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && knownRoom(room) && request.resource.data.a == request.auth.uid
+          && request.resource.data.keys().hasOnly(['cycle', 'a', 'b', 'v', 'offer', 'answer', 'av'])
+          && request.resource.data.offer is string && request.resource.data.offer.size() < 20000;
+        allow update: if signedIn() && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid)
+          && request.resource.data.keys().hasOnly(['cycle', 'a', 'b', 'v', 'offer', 'answer', 'av'])
+          && request.resource.data.a == resource.data.a && request.resource.data.b == resource.data.b;
+        allow delete: if signedIn() && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid);
+      }
+
       // Chat della sala: ognuno scrive solo a nome suo, massimo 200 caratteri
       match /chat/{msg} {
         allow read: if signedIn();

@@ -1,163 +1,179 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Palestra Live</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="Palestra virtuale con sale di allenamento in tempo reale. Si sceglie una sala (yoga, HIIT, pilates, stretching), si entra e un conto alla rovescia di 5 minuti parte con la prima persona; a 10 persone il corso parte subito, guidato da un istruttore AI. Grafica da pavimento di palestra con posti segnati a nastro. Simile a una lobby di lezioni di gruppo online.">
+<meta name="claude:search" content="Palestra virtuale con sale di allenamento in tempo reale: yoga, HIIT, pilates e stretching. Si entra in una sala da 10 posti, un conto alla rovescia di 5 minuti o il pulsante Inizia ora fa partire un corso di 40 minuti guidato da un coach 3D animato, con le telecamere dei partecipanti intorno, chat e videochiamata. Stile moderno con fascia colorata e una scheda a colori pieni per ogni sala.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap">
 <style>
-  /* Layout: una colonna centrata, sale come tabellone di orari; ogni posto è un quadrato segnato a nastro come sul pavimento. */
+  /* Stile moderno: fondo chiaro, fascia di benvenuto a tutto colore, ogni sala con il suo colore pieno, angoli morbidi. */
   :root {
-    --bg: #ECEFEA;
-    --surface: #F8FAF6;
-    --ink: #13221D;
-    --muted: #55655E;
-    --line: #C9D2CB;
-    --mat: #DDE4DE;
-    --accent: #0F6B4F;
-    --on-accent: #FFFFFF;
-    --tape: #F1C232;
-    --on-tape: #13221D;
-    --live: #C8371F;
-    --font-display: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
-    --font-body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: light;
+    --bg: #F6F5F3; --surface: #FFFFFF; --ink: #17171C; --muted: #6B6A72; --line: #E6E4E0; --mat: #EFEDEA;
+    --accent: #FF5A3C; --on-accent: #FFFFFF; --tape: #FFC23D; --on-tape: #17171C; --live: #FF3B5C;
+    --room: #FF5A3C; --on-room: #FFFFFF;
+    --shadow: 0 1px 2px rgba(20,20,30,.05), 0 8px 24px rgba(20,20,30,.07);
+    --r: 22px;
+    --font-display: "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-body: "Outfit", system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #0F1613; --surface: #17211C; --ink: #E6EEE9; --muted: #93A59C; --line: #2B3A33;
-      --mat: #202D27; --accent: #4CC79A; --on-accent: #08150F; --tape: #F1C232; --on-tape: #13221D; --live: #FF7A5F;
-      color-scheme: dark;
+      --bg: #111114; --surface: #1B1B20; --ink: #F3F2F0; --muted: #A3A1AA; --line: #2C2C33; --mat: #24242A;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35); color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
-    --bg: #0F1613; --surface: #17211C; --ink: #E6EEE9; --muted: #93A59C; --line: #2B3A33;
-    --mat: #202D27; --accent: #4CC79A; --on-accent: #08150F; --tape: #F1C232; --on-tape: #13221D; --live: #FF7A5F;
-    color-scheme: dark;
+    --bg: #111114; --surface: #1B1B20; --ink: #F3F2F0; --muted: #A3A1AA; --line: #2C2C33; --mat: #24242A;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35); color-scheme: dark;
   }
 
   * { box-sizing: border-box; }
   body {
-    background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5;
-    padding-block: 20px 56px;
+    margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.5; overflow-x: clip;
+    padding-block: 16px 56px;
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
-  .wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+  .wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
   h1, h2, h3, p { margin: 0; }
   button { font: inherit; color: inherit; cursor: pointer; }
   :focus-visible { outline: 3px solid var(--tape); outline-offset: 2px; }
 
-  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
-  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .brand svg { width: 34px; height: 34px; flex: none; }
-  .brand h1 { font-family: var(--font-display); font-weight: 700; font-size: 2rem; letter-spacing: .04em; text-transform: uppercase; line-height: 1; }
-  .who { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); min-width: 0; }
-  .who input {
-    font: inherit; font-size: 1rem; letter-spacing: normal; text-transform: none; color: var(--ink);
-    background: var(--surface); border: 2px solid var(--line); border-radius: 2px; padding: 8px 12px; width: 220px; max-width: 100%;
+  /* Fascia di benvenuto */
+  .top {
+    background: var(--accent); color: #fff; border-radius: calc(var(--r) + 6px); padding: clamp(20px, 4vw, 36px);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; position: relative; overflow: hidden;
   }
-  .who input:focus { border-color: var(--accent); outline: none; }
-
-  .me-box { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .avatar { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 3px solid var(--tape); background: var(--mat); flex: none; }
-  .me-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .top::after { content: ""; position: absolute; right: -60px; top: -80px; width: 260px; height: 260px; border-radius: 50%; background: rgba(255,255,255,.12); pointer-events: none; }
+  .brand { display: flex; align-items: center; gap: 14px; min-width: 0; position: relative; z-index: 1; }
+  .brand svg { width: 46px; height: 46px; flex: none; }
+  .brand h1 { font-family: var(--font-display); font-weight: 800; font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1.02; letter-spacing: -.02em; }
+  .brand p { opacity: .9; font-size: 1rem; margin-top: 4px; }
+  .who { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: rgba(255,255,255,.9); min-width: 0; }
+  .who input {
+    font: inherit; font-size: 1rem; color: var(--ink); background: #fff; border: 0; border-radius: 999px; padding: 10px 16px; width: 230px; max-width: 100%;
+  }
+  .who input:focus { outline: 3px solid var(--tape); }
+  .me-box { display: flex; align-items: center; gap: 14px; min-width: 0; position: relative; z-index: 1; background: rgba(255,255,255,.14); padding: 12px 16px; border-radius: var(--r); }
+  .avatar { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 3px solid #fff; background: rgba(255,255,255,.3); flex: none; }
+  .me-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .photo-row { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-  .linkbtn { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 600; font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; }
+  .linkbtn { background: none; border: 0; padding: 0; color: inherit; font-weight: 600; font-size: .88rem; text-decoration: underline; text-underline-offset: 3px; }
+  .top .linkbtn { color: #fff; }
   .linkbtn:disabled { opacity: .5; cursor: wait; }
-  .intro { max-width: 62ch; color: var(--muted); font-size: 1.05rem; }
+  .intro { max-width: 64ch; color: var(--muted); font-size: 1.05rem; }
   .intro strong { color: var(--ink); font-weight: 600; }
-  .notice { border: 2px dashed var(--tape); padding: 12px 14px; border-radius: 2px; background: var(--surface); max-width: 62ch; }
+  .notice { border-radius: 14px; padding: 12px 16px; background: color-mix(in srgb, var(--tape) 25%, var(--surface)); max-width: 64ch; }
 
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
-  .card { background: var(--surface); border: 2px solid var(--line); border-radius: 2px; padding: 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  /* Sale */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+  .card { background: var(--room); color: var(--on-room); border-radius: var(--r); padding: 22px; display: flex; flex-direction: column; gap: 14px; min-width: 0; box-shadow: var(--shadow); position: relative; overflow: hidden; }
+  .card::before { content: ""; position: absolute; right: -40px; bottom: -60px; width: 180px; height: 180px; border-radius: 50%; background: rgba(255,255,255,.14); pointer-events: none; }
+  .card > * { position: relative; }
   .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-  .card h2 { font-family: var(--font-display); font-weight: 700; font-size: 2.1rem; line-height: 1; text-transform: uppercase; letter-spacing: .02em; }
-  .coach { color: var(--muted); font-size: .92rem; margin-top: 4px; }
-  .pill { font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: 3px 9px; border-radius: 2px; border: 2px solid var(--line); color: var(--muted); white-space: nowrap; }
-  .pill.waiting { border-color: var(--tape); color: var(--ink); background: color-mix(in srgb, var(--tape) 28%, transparent); }
-  .pill.live { border-color: var(--live); color: var(--live); }
+  .card h2 { font-family: var(--font-display); font-weight: 800; font-size: 2.2rem; line-height: 1.02; letter-spacing: -.02em; }
+  .coach { opacity: .9; font-size: .95rem; margin-top: 4px; }
+  .pill { font-size: .8rem; font-weight: 600; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,.22); color: inherit; white-space: nowrap; }
+  .pill.waiting { background: var(--tape); color: var(--on-tape); }
+  .pill.live { background: #fff; color: var(--live); }
   .spots { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
-  .spot { aspect-ratio: 1; border: 2px solid var(--line); border-radius: 2px; background: var(--mat); }
-  .spot.on { background: var(--accent); border-color: var(--accent); }
+  .spot { aspect-ratio: 1; border-radius: 50%; background: rgba(255,255,255,.25); }
+  .spot.on { background: #fff; }
   .status { font-weight: 500; min-height: 1.5em; }
-  .status b { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+  .status b { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .count { color: var(--muted); font-size: .9rem; }
+  .card .count { color: inherit; opacity: .9; }
+  .card .btn { background: #fff; color: var(--ink); align-self: flex-start; }
+  .card .btn:hover:not(:disabled) { background: var(--ink); color: #fff; }
 
-  .btn { border: 2px solid var(--ink); background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 2px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: .9rem; }
-  .btn:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
-  .btn.ghost:hover:not(:disabled) { background: var(--mat); border-color: var(--ink); color: var(--ink); }
+  .btn { border: 0; background: var(--ink); color: var(--bg); padding: 12px 22px; min-height: 44px; border-radius: 999px; font-weight: 600; font-size: .95rem; }
+  .btn:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); }
+  .btn.ghost { background: var(--mat); color: var(--ink); }
+  .btn.ghost:hover:not(:disabled) { background: var(--line); color: var(--ink); }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
+  a.btn { text-decoration: none; display: inline-block; }
 
   /* Sala */
-  .room-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
-  .room-title h2 { font-family: var(--font-display); font-weight: 700; font-size: 3rem; line-height: 1; text-transform: uppercase; }
-  .room-title p { color: var(--muted); margin-top: 4px; }
-  .stage { background: var(--surface); border: 2px solid var(--line); border-radius: 2px; padding: 22px 18px; display: flex; flex-direction: column; gap: 16px; }
-  .label { font-size: .8rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-  .clock { font-family: var(--font-display); font-weight: 700; font-size: clamp(4.5rem, 22vw, 8.5rem); line-height: .9; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
-  .bar { height: 10px; background: var(--mat); border-radius: 2px; overflow: hidden; }
-  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .9s linear; }
-  .seats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .room-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; background: var(--room); color: var(--on-room); border-radius: var(--r); padding: 18px 22px; }
+  .room-title h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(2rem, 7vw, 3rem); line-height: 1.02; letter-spacing: -.02em; }
+  .room-title p { opacity: .9; margin-top: 2px; }
+  .room-bar .btn.ghost { background: rgba(255,255,255,.22); color: inherit; }
+  .room-bar .btn.ghost:hover:not(:disabled) { background: #fff; color: var(--ink); }
+  .stage { background: var(--surface); border-radius: var(--r); padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--shadow); }
+  .label { font-size: .9rem; font-weight: 600; color: var(--muted); }
+  .clock { font-family: var(--font-display); font-weight: 800; font-size: clamp(4rem, 18vw, 7rem); line-height: .95; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+  .bar { height: 10px; background: var(--mat); border-radius: 999px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--room); border-radius: 999px; transition: width .9s linear; }
+
+  /* Coach al centro, posti intorno */
+  .arena { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; align-items: center; background: var(--surface); border-radius: var(--r); padding: 14px; box-shadow: var(--shadow); }
+  .arena .coach-box { grid-column: 2 / 5; grid-row: 2 / 4; align-self: stretch; display: flex; align-items: center; }
+  .arena .s0 { grid-area: 1 / 2; } .arena .s1 { grid-area: 1 / 3; } .arena .s2 { grid-area: 1 / 4; }
+  .arena .s3 { grid-area: 2 / 1; } .arena .s4 { grid-area: 2 / 5; } .arena .s5 { grid-area: 3 / 1; } .arena .s6 { grid-area: 3 / 5; }
+  .arena .s7 { grid-area: 4 / 2; } .arena .s8 { grid-area: 4 / 3; } .arena .s9 { grid-area: 4 / 4; }
   .seat { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
-  .tile { width: 100%; aspect-ratio: 1; border: 2px solid var(--line); background: var(--mat); border-radius: 2px; display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; font-size: 1.9rem; color: var(--on-accent); }
-  .seat.on .tile { background: var(--accent); border-color: var(--accent); }
-  .tile { overflow: hidden; }
+  .tile { width: 100%; aspect-ratio: 1; border-radius: 18px; background: var(--mat); display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; font-size: 1.9rem; color: #fff; overflow: hidden; position: relative; }
+  .seat.on .tile { background: var(--room); }
   .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .seat.me .tile { border-color: var(--tape); box-shadow: 0 0 0 3px var(--tape); }
+  .tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+  .seat.me .tile { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--tape); }
+  .seat.me .tile video { transform: scaleX(-1); }
   .seat .nm { font-size: .8rem; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.2em; }
   .seat.me .nm { color: var(--ink); font-weight: 600; }
+  @media (max-width: 520px) { .arena { gap: 6px; padding: 10px; } .tile { font-size: 1.2rem; border-radius: 12px; } .seat .nm { font-size: .7rem; } }
 
-  .live-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-  .badge-ai { font-size: .72rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; background: var(--tape); color: var(--on-tape); padding: 3px 8px; border-radius: 2px; }
-  .rec { color: var(--live); font-weight: 600; font-size: .85rem; letter-spacing: .1em; text-transform: uppercase; }
-  .step-name { font-family: var(--font-display); font-weight: 700; font-size: clamp(2.6rem, 11vw, 4.2rem); line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; }
-  .step-left { font-family: var(--font-display); font-weight: 700; font-size: 2.2rem; font-variant-numeric: tabular-nums; }
-  .cue { border-left: 6px solid var(--tape); padding: 6px 0 6px 14px; font-size: 1.15rem; max-width: 56ch; }
-  .cue small { display: block; color: var(--muted); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2px; }
-  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  .steps li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; border: 2px solid var(--line); border-radius: 2px; color: var(--muted); min-width: 0; }
-  .steps li span:first-child { min-width: 0; overflow-wrap: anywhere; }
-  .steps li.done { text-decoration: line-through; opacity: .6; }
-  .steps li.now { border-color: var(--accent); color: var(--ink); font-weight: 600; }
-  .done-box { text-align: left; }
-  .done-box h3 { font-family: var(--font-display); font-weight: 700; font-size: 2.6rem; text-transform: uppercase; line-height: 1; }
-
-  .start-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-  .start-now span { color: var(--muted, #666); font-size: .9rem; }
-  .tools { border: 2px dashed var(--line); border-radius: 2px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-  .tools .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .tools label { display: flex; gap: 8px; align-items: center; }
-
-  .call { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; border: 2px solid var(--accent); border-radius: 2px; padding: 12px 14px; }
-  .call p { flex: 1 1 220px; color: var(--muted); font-size: .9rem; }
-  a.btn { text-decoration: none; display: inline-block; }
-  .coach-box { background: linear-gradient(180deg, var(--surface), var(--mat)); border: 2px solid var(--line); border-radius: 2px; overflow: hidden; }
-  .coach-box svg { display: block; width: 100%; height: auto; max-height: 380px; }
-  .coach-box.small svg { max-height: 230px; }
-  .coach-box { position: relative; }
+  .coach-box { background: radial-gradient(120% 90% at 50% 20%, var(--surface), var(--mat)); border-radius: 18px; overflow: hidden; position: relative; }
+  .coach-box svg { display: block; width: 100%; height: auto; }
   .coach-box.has3d svg { visibility: hidden; }
   #c3d { position: absolute; inset: 0; }
   #c3d canvas { touch-action: auto; }
-  .coach-box p { padding: 6px 12px 10px; }
 
-  .chat { background: var(--surface); border: 2px solid var(--line); border-radius: 2px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .live-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .badge-ai { font-size: .8rem; font-weight: 600; background: var(--tape); color: var(--on-tape); padding: 3px 10px; border-radius: 999px; }
+  .rec { color: var(--live); font-weight: 700; font-size: .9rem; }
+  .rec::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--live); margin-right: 6px; vertical-align: 1px; }
+  .step-name { font-family: var(--font-display); font-weight: 800; font-size: clamp(2.2rem, 9vw, 3.6rem); line-height: 1.02; letter-spacing: -.02em; overflow-wrap: anywhere; }
+  .step-left { font-family: var(--font-display); font-weight: 600; font-size: 1.4rem; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .cue { background: color-mix(in srgb, var(--room) 12%, var(--surface)); border-radius: 16px; padding: 12px 16px; font-size: 1.1rem; max-width: 60ch; }
+  .cue small { display: block; color: var(--muted); font-size: .85rem; margin-bottom: 2px; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .steps li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 14px; border-radius: 12px; background: var(--mat); color: var(--muted); min-width: 0; }
+  .steps li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .steps li.done { opacity: .5; }
+  .steps li.now { background: var(--room); color: var(--on-room); font-weight: 600; }
+  .done-box { text-align: left; }
+  .done-box h3 { font-family: var(--font-display); font-weight: 800; font-size: 2.4rem; line-height: 1.05; }
+
+  .start-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .start-now .btn { background: var(--room); color: var(--on-room); }
+  .start-now span { color: var(--muted); font-size: .92rem; }
+  .tools { border: 2px dashed var(--line); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .tools .row, .call .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .tools label { display: flex; gap: 8px; align-items: center; }
+
+  .call { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border-radius: var(--r); padding: 18px 22px; box-shadow: var(--shadow); }
+  .call p { color: var(--muted); font-size: .92rem; }
+  .call .small { font-size: .85rem; }
+  .call a { color: var(--ink); font-weight: 600; }
+
+  .chat { background: var(--surface); border-radius: var(--r); padding: 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow); }
   .chat-list { max-height: 280px; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
   .chat-empty { color: var(--muted); font-size: .9rem; margin: auto 0; }
-  .msg { max-width: 85%; align-self: flex-start; background: var(--mat); border-radius: 10px 10px 10px 2px; padding: 6px 10px; overflow-wrap: anywhere; }
-  .msg.mine { align-self: flex-end; background: color-mix(in srgb, var(--accent) 18%, var(--surface)); border-radius: 10px 10px 2px 10px; }
-  .msg-head { display: flex; gap: 8px; align-items: baseline; font-size: .75rem; color: var(--muted); }
+  .msg { max-width: 85%; align-self: flex-start; background: var(--mat); border-radius: 16px 16px 16px 4px; padding: 7px 12px; overflow-wrap: anywhere; }
+  .msg.mine { align-self: flex-end; background: color-mix(in srgb, var(--room) 20%, var(--surface)); border-radius: 16px 16px 4px 16px; }
+  .msg-head { display: flex; gap: 8px; align-items: baseline; font-size: .78rem; color: var(--muted); }
   .msg-head b { color: var(--ink); font-weight: 600; }
   .chat-form { display: flex; gap: 8px; }
-  .chat-form input { flex: 1; min-width: 0; width: 0; font: inherit; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 2px; padding: 9px 12px; }
-  .chat-form input:focus { border-color: var(--accent); outline: none; }
+  .chat-form input { flex: 1; min-width: 0; width: 0; font: inherit; color: var(--ink); background: var(--mat); border: 0; border-radius: 999px; padding: 11px 16px; }
+  .chat-form input:focus { outline: 3px solid var(--room); }
   .cam { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; padding: 16px; }
-  .cam-box { background: var(--surface); border-radius: 4px; padding: 16px; width: min(100%, 420px); display: flex; flex-direction: column; gap: 12px; }
+  .cam-box { background: var(--surface); border-radius: var(--r); padding: 18px; width: min(100%, 420px); display: flex; flex-direction: column; gap: 12px; }
   .cam-view { position: relative; width: 100%; aspect-ratio: 1; background: #000; border-radius: 50%; overflow: hidden; }
   .cam-view video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
   .cam-msg { color: var(--muted); }
   .cam-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
-  #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 2px; max-width: min(92vw, 420px); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
+  #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 999px; max-width: min(92vw, 420px); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
   #toast.show { opacity: 1; }
   @media (prefers-reduced-motion: reduce) { .bar > i, #toast { transition: none; } }
 </style>
@@ -165,13 +181,8 @@
 <div class="wrap">
   <header class="top">
     <div class="brand">
-      <svg viewBox="0 0 34 34" aria-hidden="true" fill="none">
-        <rect x="1" y="1" width="14" height="14" stroke="currentColor" stroke-width="2.5"/>
-        <rect x="19" y="1" width="14" height="14" stroke="currentColor" stroke-width="2.5"/>
-        <rect x="1" y="19" width="14" height="14" stroke="currentColor" stroke-width="2.5"/>
-        <rect x="19" y="19" width="14" height="14" fill="#F1C232" stroke="#F1C232" stroke-width="2.5"/>
-      </svg>
-      <h1>Palestra Live</h1>
+      <svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="23" fill="#fff"/><rect x="9" y="19" width="5" height="8" rx="2" fill="#FF5A3C"/><rect x="32" y="19" width="5" height="8" rx="2" fill="#FF5A3C"/><rect x="14" y="15" width="5" height="16" rx="2" fill="#17171C"/><rect x="27" y="15" width="5" height="16" rx="2" fill="#17171C"/><rect x="19" y="21.5" width="8" height="3" rx="1.5" fill="#17171C"/></svg>
+      <div><h1>Palestra Live</h1><p>Allenati in diretta con altre 9 persone e un coach.</p></div>
     </div>
     <div class="me-box">
       <img id="myPhoto" class="avatar" alt="La tua foto profilo" hidden>
@@ -191,7 +202,7 @@
   </header>
 
   <section id="lobby" class="wrap" style="gap:20px">
-    <p class="intro">Scegli una sala e entra. Il conto alla rovescia di <strong>5 minuti</strong> parte quando entra la prima persona. Se la sala arriva a <strong>10 persone</strong> il corso parte subito. Se tutti escono, il timer si ferma e riparte da capo.</p>
+    <p class="intro">Scegli una sala e entra. Il conto alla rovescia di <strong>5 minuti</strong> parte quando entra la prima persona. Se la sala arriva a <strong>10 persone</strong>, o se qualcuno preme <strong>Inizia ora</strong>, il corso parte subito: 40 minuti con il coach.</p>
     <div id="notice" class="notice" hidden></div>
     <div id="grid" class="grid"></div>
     <div id="ownerTools" class="tools" hidden>
@@ -209,19 +220,21 @@
       <button class="btn ghost" id="leave" type="button">Esci dalla sala</button>
     </div>
 
+    <div class="arena" id="seats" hidden>
+      <div class="coach-box" id="coachBox"><svg id="coachWait" viewBox="0 0 400 290" role="img" aria-label="Il coach ti saluta"></svg><svg id="coachLive" viewBox="0 0 400 290" role="img" aria-label="Il coach mostra l'esercizio" style="display:none"></svg></div>
+    </div>
+
     <div id="stageWait" class="stage">
       <p class="label" id="wLabel">Il corso inizia tra</p>
       <div class="clock" id="wClock" aria-live="off">5:00</div>
       <div class="bar"><i id="wBar"></i></div>
       <p class="count" id="wCount"></p>
       <div class="start-now" id="startBox" hidden><button class="btn" id="startNow" type="button">Inizia ora</button><span>Fa partire subito il corso per tutti quelli in sala.</span></div>
-      <div class="coach-box small"><svg id="coachWait" viewBox="0 0 400 290" role="img" aria-label="Il coach ti saluta"></svg><p class="count" id="wCoach"></p></div>
-      <div class="seats" id="seats"></div>
+      <p class="count" id="wCoach"></p>
     </div>
 
     <div id="stageLive" class="stage" hidden>
       <div class="live-head"><span class="rec">In corso</span><span class="badge-ai">Istruttore AI</span><span class="count" id="lCoach"></span></div>
-      <div class="coach-box"><svg id="coachLive" viewBox="0 0 400 290" role="img" aria-label="Il coach mostra l'esercizio"></svg></div>
       <div>
         <p class="label" id="lBlock">Adesso</p>
         <p class="step-name" id="lStep"></p>
@@ -232,6 +245,7 @@
       <ul class="steps" id="lSteps"></ul>
       <p class="count" id="lCount"></p>
     </div>
+
 
     <div id="stageDone" class="stage done-box" hidden>
       <h3>Corso finito</h3>
@@ -248,8 +262,12 @@
     </div>
 
     <div class="call" id="callBox" hidden>
-      <a class="btn" id="callLink" target="_blank" rel="noopener noreferrer">Entra in videochiamata</a>
-      <p>Si apre in un'altra scheda con telecamera e microfono. Puoi entrare già adesso per salutarvi. La chiamata è solo per chi è in questa sala: poi torna qui per seguire il coach.</p>
+      <div class="row">
+        <button class="btn" id="vidOn" type="button">Accendi la telecamera</button>
+        <button class="btn ghost" id="micBtn" type="button" hidden>Spegni il microfono</button>
+      </div>
+      <p id="vidMsg">Videochiamata della sala: le telecamere compaiono nei quadrati dei posti e il coach resta sempre visibile. Funziona aprendo la pagina dal browser.</p>
+      <p class="small">Problemi con il video? <a id="callLink" target="_blank" rel="noopener noreferrer">Apri la chiamata Jitsi in un'altra scheda</a>.</p>
     </div>
 
     <div id="chatBox" class="chat" hidden>
@@ -445,6 +463,7 @@
 
   var CAP = 10, WAIT_MS = 5 * 60 * 1000, QUICK_WAIT_MS = 20 * 1000, STALE_MS = 90 * 1000, BEAT_MS = 30 * 1000, GRACE_MS = 5000;
 
+  var ROOM_COLORS = { yoga: "#F59E2B", hiit: "#FF4A5A", pilates: "#14B8A6", stretching: "#4F7BFF" };
   var ROOMS = [
     { id: "yoga", name: "Yoga", coach: "Mira", note: "Respiro e mobilità" },
     { id: "hiit", name: "HIIT", coach: "Rocco", note: "Cardio a intervalli" },
@@ -829,6 +848,7 @@
     var grid = $("#grid");
     ROOMS.forEach(function (r) {
       var card = el("article", "card");
+      card.style.setProperty("--room", ROOM_COLORS[r.id]);
       var head = el("div", "card-head");
       var t = el("div");
       t.appendChild(el("h2", null, r.name));
@@ -891,7 +911,7 @@
   function buildRoomStatic() {
     var seats = $("#seats");
     for (var i = 0; i < CAP; i++) {
-      var seat = el("div", "seat"), tile = el("div", "tile"), nm = el("div", "nm");
+      var seat = el("div", "seat s" + i), tile = el("div", "tile"), nm = el("div", "nm");
       seat.appendChild(tile); seat.appendChild(nm); seats.appendChild(seat);
       seatEls.push({ seat: seat, tile: tile, nm: nm });
     }
@@ -901,6 +921,8 @@
     viewId = id; chatKey = null; chatForceScroll = true;
     var r = roomById(id);
     $("#lobby").hidden = true; $("#room").hidden = false;
+    $("#room").style.setProperty("--room", ROOM_COLORS[id]);
+    document.querySelector(".top").hidden = true;
     $("#rTitle").textContent = r.name;
     $("#rCoach").textContent = "Coach " + r.coach + ", istruttore AI";
     $("#lCoach").textContent = "Coach " + r.coach;
@@ -916,6 +938,7 @@
   function showLobby() {
     viewId = null; done = null;
     $("#room").hidden = true; $("#lobby").hidden = false;
+    document.querySelector(".top").hidden = false;
   }
 
   function updateRoom(now) {
@@ -937,6 +960,7 @@
     $("#leave").hidden = !joined;
     $("#leave2").hidden = !joined;
 
+    $("#seats").hidden = !joined;
     if (done && !joined) {
       wait.hidden = true; live.hidden = true; fin.hidden = false;
       $("#dMsg").textContent = done.msg;
@@ -967,13 +991,17 @@
       s.seat.classList.toggle("on", !!m);
       s.seat.classList.toggle("me", !!m && m.id === uid);
       setTile(s, m);
+      attachVideo(s, m);
       s.nm.textContent = m ? (m.id === uid ? m.name + " (tu)" : m.name) : "";
     }
     $("#wCount").textContent = d.n + " di " + CAP + " posti occupati";
+    rtcSync(d.active);
     $("#botTools").hidden = !(isOwner && (d.phase === "waiting"));
     $("#startBox").hidden = d.phase !== "waiting";
     $("#startNow").disabled = !!busy[id];
 
+    $("#coachWait").style.display = d.phase === "live" ? "none" : "";
+    $("#coachLive").style.display = d.phase === "live" ? "" : "none";
     if (d.phase === "live") {
       joined.sawLive = true;
       wait.hidden = true; live.hidden = false;
@@ -1238,6 +1266,121 @@
     }
   }
 
+  /* ---------- videochiamata dentro la pagina (WebRTC tra i presenti, segnali nel database) ---------- */
+  var RTC_CFG = { iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }] };
+  var vid = { stream: null, on: false, mic: true, peers: {}, sigs: {}, busy: false };
+  function sigId(cycle, a, b) { return cycle + "-" + a + "-" + b; }
+  function vidMsg(t) { $("#vidMsg").textContent = t; }
+  async function vidStart() {
+    if (!joined || vid.on || vid.busy) return;
+    if (!window.RTCPeerConnection || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { vidMsg("Questo browser non supporta la videochiamata. Usa il link Jitsi qui sotto."); return; }
+    vid.busy = true; $("#vidOn").disabled = true;
+    try {
+      vid.stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 240 }, height: { ideal: 240 }, frameRate: { ideal: 12, max: 15 } },
+        audio: { echoCancellation: true, noiseSuppression: true }
+      });
+      vid.on = true; vid.mic = true;
+      await memberRef(joined.id, uid).update({ cam: true });
+      vidMsg("Telecamera accesa: vedi gli altri nei quadrati dei posti. Se qualcuno non compare, la sua rete potrebbe bloccare il video: usate il link Jitsi.");
+    } catch (e) {
+      vidStop(false);
+      vidMsg(window.PL_STANDALONE ? "Non riesco ad accendere la telecamera: controlla di aver dato il permesso al browser." :
+        "Qui non posso usare la telecamera (l'app Claude la blocca). Apri la pagina dal browser, oppure usa il link Jitsi qui sotto.");
+    }
+    vid.busy = false; renderVidButtons(); tick();
+  }
+  function vidStop(leaving) {
+    var wasOn = vid.on;
+    for (var k in vid.peers) closePeer(k);
+    if (vid.stream) { vid.stream.getTracks().forEach(function (t) { t.stop(); }); vid.stream = null; }
+    vid.on = false;
+    if (wasOn && joined && db) {
+      memberRef(joined.id, uid).update({ cam: false }).catch(function () {});
+      var id = joined.id;
+      var mine = vid.sigs[id] || {};
+      Object.keys(mine).forEach(function (k) { var d = mine[k]; if (d && (d.a === uid || d.b === uid)) db.doc("rooms/" + id + "/sig/" + k).delete().catch(function () {}); });
+    }
+    renderVidButtons();
+    if (!leaving) tick();
+  }
+  function renderVidButtons() {
+    $("#vidOn").disabled = vid.busy;
+    $("#vidOn").textContent = vid.on ? "Spegni la telecamera" : "Accendi la telecamera";
+    $("#vidOn").className = vid.on ? "btn ghost" : "btn";
+    $("#micBtn").hidden = !vid.on;
+    $("#micBtn").textContent = vid.mic ? "Spegni il microfono" : "Accendi il microfono";
+  }
+  function setMic(on) { vid.mic = on; if (vid.stream) vid.stream.getAudioTracks().forEach(function (t) { t.enabled = on; }); renderVidButtons(); }
+  function closePeer(k) {
+    var p = vid.peers[k]; if (!p) return;
+    try { p.pc.close(); } catch (e) {}
+    delete vid.peers[k];
+  }
+  function waitIce(pc) {
+    return new Promise(function (res) {
+      if (pc.iceGatheringState === "complete") return res();
+      var t = setTimeout(res, 2500);
+      pc.addEventListener("icegatheringstatechange", function () { if (pc.iceGatheringState === "complete") { clearTimeout(t); res(); } });
+    });
+  }
+  function newPeer(other) {
+    var pc = new RTCPeerConnection(RTC_CFG), p = { pc: pc, other: other, stream: null, at: Date.now(), v: null };
+    vid.stream.getTracks().forEach(function (t) {
+      var snd = pc.addTrack(t, vid.stream);
+      if (t.kind === "video") { try { var prm = snd.getParameters(); prm.encodings = prm.encodings && prm.encodings.length ? prm.encodings : [{}]; prm.encodings[0].maxBitrate = 120000; snd.setParameters(prm).catch(function () {}); } catch (e) {} }
+    });
+    pc.ontrack = function (ev) { p.stream = ev.streams[0] || new MediaStream([ev.track]); tick(); };
+    pc.onconnectionstatechange = function () { if (pc.connectionState === "failed" || pc.connectionState === "closed") { p.failedAt = Date.now(); } };
+    return p;
+  }
+  // tengo collegati i presenti con la telecamera accesa; chi ha l'id "minore" chiama, l'altro risponde
+  async function rtcSync(active) {
+    if (!vid.on || !joined || vid.syncing) return;
+    vid.syncing = true;
+    try {
+      var id = joined.id, cyc = joined.cycle, want = {};
+      active.forEach(function (m) { if (!m.bot && m.id !== uid && m.cam) want[m.id] = 1; });
+      for (var k in vid.peers) if (!want[k]) closePeer(k);
+      for (var other in want) {
+        var a = uid < other ? uid : other, b = uid < other ? other : uid, key = sigId(cyc, a, b), sd = (vid.sigs[id] || {})[key], p = vid.peers[other];
+        if (p && p.failedAt && Date.now() - p.failedAt > 4000) { closePeer(other); p = null; }
+        if (a === uid) {
+          if (!p) {
+            p = vid.peers[other] = newPeer(other);
+            p.v = newId();
+            await p.pc.setLocalDescription(await p.pc.createOffer());
+            await waitIce(p.pc);
+            await db.doc("rooms/" + id + "/sig/" + key).set({ cycle: cyc, a: a, b: b, v: p.v, offer: p.pc.localDescription.sdp, answer: null, av: null });
+          } else if (sd && sd.answer && sd.av === p.v && p.pc.signalingState === "have-local-offer") {
+            await p.pc.setRemoteDescription({ type: "answer", sdp: sd.answer });
+          } else if (!p.stream && p.pc.signalingState === "have-local-offer" && Date.now() - p.at > 20000) {
+            closePeer(other); // nessuna risposta: riprovo al giro dopo
+          }
+        } else if (sd && sd.offer && sd.v && (!p || p.v !== sd.v)) {
+          if (p) closePeer(other);
+          p = vid.peers[other] = newPeer(other); p.v = sd.v;
+          await p.pc.setRemoteDescription({ type: "offer", sdp: sd.offer });
+          await p.pc.setLocalDescription(await p.pc.createAnswer());
+          await waitIce(p.pc);
+          await db.doc("rooms/" + id + "/sig/" + key).update({ answer: p.pc.localDescription.sdp, av: sd.v });
+        }
+      }
+    } catch (e) {
+      if (!vid.warned) { vid.warned = true; vidMsg("Il collegamento video non riesce. Se continua, usate il link Jitsi qui sotto."); }
+    }
+    vid.syncing = false;
+  }
+  function attachVideo(s, m) {
+    var stream = null;
+    if (m && vid.on) stream = m.id === uid ? vid.stream : (vid.peers[m.id] && vid.peers[m.id].stream);
+    var v = s.tile.querySelector("video");
+    if (!stream) { if (v) v.remove(); return; }
+    if (!v) { v = document.createElement("video"); v.autoplay = true; v.playsInline = true; v.setAttribute("playsinline", ""); s.tile.appendChild(v); }
+    v.muted = m.id === uid;
+    if (v.srcObject !== stream) { v.srcObject = stream; var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }
+  }
+
   /* ---------- scrittura ---------- */
   function roomRef(id) { return db.doc("rooms/" + id); }
   function memberRef(id, u) { return db.doc("rooms/" + id + "/members/" + u); }
@@ -1277,6 +1420,7 @@
     var id = joined.id, wasLive = joined.sawLive; restored = true;
     var myCycle = joined.cycle;
     var botIds = rooms[id].members.filter(function (m) { return m.bot && m.cycle === myCycle; }).map(function (m) { return m.id; });
+    vidStop(true);
     joined = null;
     if (finished) { done = { id: id, msg: msg || "Il corso è finito." }; }
     else if (msg) { toast(msg); }
@@ -1365,6 +1509,8 @@
     $("#addBot").addEventListener("click", function () { addBots(1); });
     $("#fillBots").addEventListener("click", function () { addBots(CAP); });
     $("#startNow").addEventListener("click", function () { startCourse(true); });
+    $("#vidOn").addEventListener("click", function () { if (vid.on) vidStop(false); else vidStart(); });
+    $("#micBtn").addEventListener("click", function () { setMic(!vid.mic); });
     document.addEventListener("visibilitychange", function () { if (!document.hidden) { heartbeat(); tick(); } });
     setInterval(tick, 1000);
     requestAnimationFrame(animFrame);
@@ -1414,6 +1560,10 @@
       db.collection("rooms/" + r.id + "/chat").onSnapshot(function (s) {
         chats[r.id] = s.docs.map(function (dd) { var v = Object.assign({}, dd.data() || {}); v.id = dd.id; return v; });
         renderChat();
+      }, function () {});
+      db.collection("rooms/" + r.id + "/sig").onSnapshot(function (s) {
+        var o = {}; s.docs.forEach(function (dd) { var v = dd.data() || {}; if (v.a === uid || v.b === uid) o[dd.id] = v; }); vid.sigs[r.id] = o;
+        if (joined && joined.id === r.id && vid.on) tick();
       }, function () {});
       db.collection("rooms/" + r.id + "/live").onSnapshot(function (s) {
         var o = {}; s.docs.forEach(function (dd) { o[dd.id] = dd.data() || {}; }); lives[r.id] = o;
