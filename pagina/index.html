@@ -270,6 +270,168 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
+/* ===== Adattatore per il sito indipendente (Firebase) =====
+   Dentro Claude (window.claude presente) questo blocco non fa niente.
+   Fuori da Claude offre gli stessi servizi (db, user, assets) usando Firebase. */
+(function () {
+  "use strict";
+  if (window.claude) return;
+  var CFG = {
+    apiKey: "AIzaSyCkPS4vFK8IPsO_A1OtmgbauMZUcVq6Un8",
+    authDomain: "palestra-live.firebaseapp.com",
+    projectId: "palestra-live",
+    storageBucket: "palestra-live.firebasestorage.app",
+    messagingSenderId: "77903108484",
+    appId: "1:77903108484:web:24f79878e0cf8d052c25d1"
+  };
+  var B = "https://www.gstatic.com/firebasejs/13.5.1/";
+
+  function svgAvatar(name) {
+    var ch = (String(name || "?").trim().charAt(0) || "?").toUpperCase().replace(/[^\p{L}\p{N}?]/gu, "?");
+    return "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#0F6B4F"/><text x="40" y="53" font-family="Arial,sans-serif" font-size="36" font-weight="700" fill="#fff" text-anchor="middle">' + ch + '</text></svg>');
+  }
+  function rand32() { var a = new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a, function (b) { return b.toString(16).padStart(2, "0"); }).join(""); }
+
+  function askLogin(authM, auth) {
+    return new Promise(function (resolve) {
+      var ov = document.createElement("div"); ov.className = "cam"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true");
+      var box = document.createElement("div"); box.className = "cam-box";
+      var h = document.createElement("h2"); h.textContent = "Entra in Palestra Live"; h.style.cssText = "font-family:var(--font-display);text-transform:uppercase;font-size:2rem;line-height:1";
+      var p = document.createElement("p"); p.className = "cam-msg"; p.textContent = "Per entrare nelle sale e allenarti con gli altri, accedi con il tuo account Google.";
+      var b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = "Entra con Google";
+      var msg = document.createElement("p"); msg.className = "cam-msg"; msg.setAttribute("role", "status");
+      box.append(h, p, b, msg); ov.appendChild(box); document.body.appendChild(ov);
+      b.addEventListener("click", async function () {
+        b.disabled = true; msg.textContent = "";
+        var prov = new authM.GoogleAuthProvider();
+        try {
+          var r = await authM.signInWithPopup(auth, prov);
+          ov.remove(); resolve(r.user);
+        } catch (e) {
+          var code = e && e.code || "";
+          if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+            try { await authM.signInWithRedirect(auth, prov); return; } catch (e2) {}
+          }
+          b.disabled = false;
+          msg.textContent = code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request"
+            ? "Accesso annullato. Riprova quando vuoi."
+            : "Non riesco a farti entrare adesso. Riprova tra poco.";
+        }
+      });
+    });
+  }
+
+  window.PL_STANDALONE = async function () {
+    var appM = await import(B + "firebase-app.js");
+    var authM = await import(B + "firebase-auth.js");
+    var fsM = await import(B + "firebase-firestore.js");
+    var app = appM.initializeApp(CFG);
+    var auth = authM.getAuth(app);
+    var fs = fsM.getFirestore(app);
+    try { await authM.getRedirectResult(auth); } catch (e) {}
+    var u = await new Promise(function (res) { var un = authM.onAuthStateChanged(auth, function (x) { un(); res(x); }); });
+    if (!u) u = await askLogin(authM, auth);
+
+    // nome e foto dell'account, perché gli altri li vedano nei posti della sala
+    fsM.setDoc(fsM.doc(fs, "accounts", u.uid), { avatar: u.photoURL || "", name: String(u.displayName || "").slice(0, 40) }, { merge: true }).catch(function () {});
+
+    // pulsante per uscire dall'account
+    var row = document.querySelector(".photo-row");
+    if (row) {
+      var out = document.createElement("button"); out.className = "linkbtn"; out.type = "button"; out.textContent = "Esci dall'account";
+      out.addEventListener("click", function () { authM.signOut(auth).then(function () { location.reload(); }); });
+      row.appendChild(out);
+    }
+
+    var ownerUid = null;
+    try { var o = await fsM.getDoc(fsM.doc(fs, "config", "owner")); ownerUid = o.exists() ? o.data().uid : null; } catch (e) {}
+    var isOwner = !!ownerUid && ownerUid === u.uid;
+
+    function wrapDoc(s) { return { exists: s.exists(), data: function () { return s.data(); } }; }
+    var db = {
+      doc: function (p) {
+        var r = fsM.doc(fs, p);
+        return {
+          set: function (d) { return fsM.setDoc(r, d); },
+          update: function (d) { return fsM.updateDoc(r, d); },
+          delete: function () { return fsM.deleteDoc(r); },
+          onSnapshot: function (fn, err) { return fsM.onSnapshot(r, function (s) { fn(wrapDoc(s)); }, err); }
+        };
+      },
+      collection: function (p) {
+        var r = fsM.collection(fs, p);
+        return {
+          onSnapshot: function (fn, err) {
+            return fsM.onSnapshot(r, function (q) {
+              fn({ docs: q.docs.map(function (d) { return { id: d.id, data: function () { return d.data(); } }; }) });
+            }, err);
+          }
+        };
+      }
+    };
+
+    var me = { id: u.uid, name: u.displayName || "", avatarUrl: u.photoURL || svgAvatar(u.displayName), color: "#0F6B4F", email: null, isOwner: isOwner, canEdit: isOwner };
+    var prof = {};
+    var user = {
+      id: async function () { return u.uid; },
+      isOwner: async function () { return isOwner; },
+      canEdit: async function () { return isOwner; },
+      can: async function (c) { return c === "data.write"; },
+      me: async function () { return me; },
+      name: async function () { return me.name; },
+      avatarUrl: async function () { return me.avatarUrl; },
+      profiles: async function (ids) {
+        ids = [].concat(ids || []);
+        var res = {};
+        await Promise.all(ids.map(async function (i) {
+          if (!prof[i]) {
+            var d = {};
+            try { var s = await fsM.getDoc(fsM.doc(fs, "accounts", String(i))); d = s.exists() ? s.data() : {}; } catch (e) {}
+            prof[i] = {
+              avatar: typeof d.avatar === "string" && /^https:\/\//.test(d.avatar) ? d.avatar : "",
+              name: typeof d.name === "string" ? d.name : ""
+            };
+          }
+          var c = prof[i];
+          res[i] = { id: i, name: c.name, avatarUrl: c.avatar || svgAvatar(c.name), color: "#55655E", email: null, isMe: i === u.uid, guest: false, roles: null };
+        }));
+        return res;
+      }
+    };
+
+    // foto caricate: piccole, salvate nel database (niente Storage, così resta gratis)
+    var blobs = {}, asked = {};
+    window.__plBlobSrc = function (id) {
+      if (blobs[id]) return blobs[id];
+      if (!asked[id]) {
+        asked[id] = true;
+        fsM.getDoc(fsM.doc(fs, "photos", id)).then(function (s) {
+          var d = s.exists() ? s.data() : null;
+          if (d && typeof d.data === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(d.data)) {
+            blobs[id] = d.data; window.dispatchEvent(new Event("pl-blob"));
+          }
+        }).catch(function () {});
+      }
+      return "";
+    };
+    var assets = {
+      upload: async function (blob) {
+        if (blob.size > 200000) throw { code: "too_large", message: "La foto è troppo grande." };
+        var url = await new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = function () { rej({ code: "upstream_error" }); }; fr.readAsDataURL(blob); });
+        var id = rand32();
+        await fsM.setDoc(fsM.doc(fs, "photos", id), { owner: u.uid, data: url, at: Date.now() });
+        blobs[id] = url; asked[id] = true;
+        return { id: id, url: url, sizeBytes: blob.size, contentType: blob.type };
+      },
+      delete: async function (id) { await fsM.deleteDoc(fsM.doc(fs, "photos", id)); delete blobs[id]; return { deleted: true }; },
+      list: async function () { return { assets: [], usage: {} }; }
+    };
+
+    return { use: async function (k) { return ({ db: db, user: user, assets: assets })[k] || null; } };
+  };
+})();
+</script>
+<script>
 (function () {
   "use strict";
 
@@ -345,6 +507,8 @@
   var toastTimer = null;
   var userApi = null, assetsApi = null, viewer = null, myPhotoId = null, profCache = {}, profAt = 0, photoBusy = false;
   var ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+  function blobSrc(id) { return window.__plBlobSrc ? window.__plBlobSrc(id) : "/_blob/" + id; }
+  window.addEventListener("pl-blob", function () { renderMyPhoto(); tick(); });
 
   /* ---------- chat della sala ---------- */
   var chats = {}, chatKey = null, chatForceScroll = false, chatLastSent = 0;
@@ -387,7 +551,7 @@
   $("#chatForm").addEventListener("submit", function (e) { e.preventDefault(); sendChat(); });
 
   /* ---------- foto profilo ---------- */
-  function myAvatarSrc() { return myPhotoId ? "/_blob/" + myPhotoId : (viewer && viewer.avatarUrl) || ""; }
+  function myAvatarSrc() { var acc = (viewer && viewer.avatarUrl) || ""; return myPhotoId ? (blobSrc(myPhotoId) || acc) : acc; }
   function renderMyPhoto() {
     var img = $("#myPhoto"), src = myAvatarSrc();
     img.hidden = !src;
@@ -423,7 +587,7 @@
     } catch (e) {
       closeCam(); $("#cam").hidden = false;
       $("#camView").hidden = true;
-      $("#camMsg").textContent = "L'app Claude non permette di usare la fotocamera. Per scattare la foto apri questa pagina dal browser del telefono (Chrome o Safari) e riprova. Oppure scegli una foto già salvata.";
+      $("#camMsg").textContent = window.PL_STANDALONE ? "Non riesco ad aprire la fotocamera. Controlla di aver dato il permesso al browser, oppure scegli una foto già salvata." : "L'app Claude non permette di usare la fotocamera. Per scattare la foto apri questa pagina dal browser del telefono (Chrome o Safari) e riprova. Oppure scegli una foto già salvata.";
       $("#camPick").hidden = false;
     }
   }
@@ -447,7 +611,7 @@
   function memberPhoto(m) {
     if (m.bot) return "";
     if (m.id === uid) return myAvatarSrc();
-    if (typeof m.photo === "string" && ID_RE.test(m.photo)) return "/_blob/" + m.photo;
+    if (typeof m.photo === "string" && ID_RE.test(m.photo)) { var bs = blobSrc(m.photo); if (bs) return bs; }
     return profCache[m.id] || "";
   }
   function refreshProfiles(ids) {
@@ -1056,6 +1220,7 @@
 
     try {
       var c = window.claude;
+      if ((!c || !c.use) && window.PL_STANDALONE) c = await window.PL_STANDALONE();
       if (!c || !c.use) throw new Error("no-claude");
       var res = await Promise.all([c.use("db"), c.use("user")]);
       db = res[0]; var user = res[1];
@@ -1070,7 +1235,7 @@
       }
     } catch (e) {
       clearTimeout(loadTimer);
-      setNotice("Le sale in tempo reale funzionano solo aprendo la pagina dal tuo account Claude. Qui puoi solo guardare come è fatta.");
+      setNotice(window.PL_STANDALONE ? "Non riesco a collegarmi alle sale. Controlla la connessione e ricarica la pagina." : "Le sale in tempo reale funzionano solo aprendo la pagina dal tuo account Claude. Qui puoi solo guardare come è fatta.");
       return;
     }
 

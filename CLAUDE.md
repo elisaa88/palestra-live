@@ -12,8 +12,12 @@
 - Un solo codice, due posti:
   1. Artefatto Claude (slug ecf4b420-027f-417b-a948-2aa2368bd3aa, https://claude.ai/artifact/WG6iqiGw5BshCdPDFiFCos):
      usa i servizi Claude (db, user, assets).
-  2. Sito indipendente (in preparazione): stesso codice con un adattatore Firebase
-     (Firestore + Authentication; le foto, piccole, salvate in Firestore per restare nel piano gratuito, senza Storage).
+  2. Sito indipendente: stesso file con un adattatore Firebase (primo <script> di pagina/index.html, attivo solo
+     se window.claude manca). Firebase progetto `palestra-live`, piano Spark gratuito: Firestore + Authentication Google;
+     le foto, piccole, salvate in Firestore (collezione photos), senza Storage.
+     Regole del database in `firebase/firestore.rules` (vanno incollate a mano nella console).
+     Proprietaria (strumenti di prova): documento config/owner con il campo uid, creato a mano.
+     Pubblicazione: GitHub Pages con `.github/workflows/sito.yml`, che pubblica la cartella pagina/.
 - Ogni modifica si fa UNA volta nel codice in `pagina/` e si porta in tutti e due i posti.
   Prima di modificare l'artefatto, controlla che la copia in `pagina/index.html` sia allineata con l'ultima versione
   (mcp__claude-artifacts__read_file); dopo ogni modifica aggiorna la copia e salvala su GitHub.

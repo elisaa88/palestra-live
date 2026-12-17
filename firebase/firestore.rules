@@ -1,0 +1,72 @@
+rules_version = '2';
+// Regole di sicurezza del database di Palestra Live.
+// Da incollare in Firebase: Firestore Database -> Regole -> Pubblica.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isOwner() {
+      return signedIn() && exists(/databases/$(database)/documents/config/owner)
+        && get(/databases/$(database)/documents/config/owner).data.uid == request.auth.uid;
+    }
+    function knownRoom(room) { return room in ['yoga', 'hiit', 'pilates', 'stretching']; }
+
+    // Proprietaria: si crea a mano dalla console (documento config/owner con il campo uid).
+    match /config/{doc} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // Stato delle sale (timer, fase del corso)
+    match /rooms/{room} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && knownRoom(room)
+        && request.resource.data.keys().hasOnly(['phase', 'cycle', 'endsAt', 'waitMs', 'liveAt', 'liveEndsAt']);
+      allow delete: if false;
+
+      // Chi è nella sala: ognuno scrive solo il proprio posto; gli ospiti finti solo la proprietaria
+      match /members/{member} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && knownRoom(room)
+          && (member == request.auth.uid || (member.matches('bot-.*') && isOwner()))
+          && request.resource.data.name is string && request.resource.data.name.size() <= 14;
+        allow delete: if signedIn();
+      }
+
+      // Chat della sala: ognuno scrive solo a nome suo, massimo 200 caratteri
+      match /chat/{msg} {
+        allow read: if signedIn();
+        allow create: if signedIn() && knownRoom(room)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200
+          && request.resource.data.name is string && request.resource.data.name.size() <= 14;
+        allow update: if false;
+        allow delete: if signedIn();
+      }
+    }
+
+    // Nome e foto dell'account Google (per mostrarli agli altri)
+    match /accounts/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['avatar', 'name'])
+        && request.resource.data.avatar is string && request.resource.data.avatar.size() <= 1000
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40;
+    }
+
+    // Quale foto ha scelto ognuno
+    match /people/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && uid == request.auth.uid;
+    }
+
+    // Le foto caricate (piccole, massimo ~300 KB)
+    match /photos/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid
+        && request.resource.data.data is string && request.resource.data.data.size() < 300000;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+    }
+  }
+}
