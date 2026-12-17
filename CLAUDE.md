@@ -1,0 +1,24 @@
+# Palestra Live – regole del progetto
+
+## Con l'utente
+- Parla SEMPRE in italiano, in modo semplice: l'utente è principiante e non programma.
+- Guidala un passo alla volta; quando serve un'azione sua (GitHub, Firebase…), spiega dove toccare e chiedi uno screenshot se si blocca.
+- Le prove (tester) si aggiungono e si eseguono SOLO quando lo chiede lei: consumano token.
+  Dopo una modifica fai solo il controllo veloce della sintassi dello script.
+
+## Il progetto
+- Palestra virtuale: sale da 10 persone, conto alla rovescia di 5 minuti (parte subito a 10 persone),
+  coach animato in SVG, foto profilo (account, caricata o scattata), chat della sala, videochiamata con link Jitsi.
+- Un solo codice, due posti:
+  1. Artefatto Claude (slug ecf4b420-027f-417b-a948-2aa2368bd3aa, https://claude.ai/artifact/WG6iqiGw5BshCdPDFiFCos):
+     usa i servizi Claude (db, user, assets).
+  2. Sito indipendente (in preparazione): stesso codice con un adattatore Firebase
+     (Firestore + Authentication; le foto, piccole, salvate in Firestore per restare nel piano gratuito, senza Storage).
+- Ogni modifica si fa UNA volta nel codice in `pagina/` e si porta in tutti e due i posti.
+  Prima di modificare l'artefatto, controlla che la copia in `pagina/index.html` sia allineata con l'ultima versione
+  (mcp__claude-artifacts__read_file); dopo ogni modifica aggiorna la copia e salvala su GitHub.
+- Nell'app Claude la fotocamera è bloccata: funziona aprendo la pagina dal browser.
+
+## Tester
+- `tester/run-tests.js` (Playwright, servizi Claude finti); agente in `.claude/agents/tester.md`.
+- Esegui con output su file, non con pipe: `cd tester && node run-tests.js ../pagina/index.html > risultato.txt 2>&1`.
