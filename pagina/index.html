@@ -214,10 +214,6 @@
 
     <div id="stageLive" class="stage" hidden>
       <div class="live-head"><span class="rec">In corso</span><span class="badge-ai">Istruttore AI</span><span class="count" id="lCoach"></span></div>
-      <div class="call" id="callBox" hidden>
-        <a class="btn" id="callLink" target="_blank" rel="noopener noreferrer">Entra in videochiamata</a>
-        <p>Si apre in un'altra scheda con telecamera e microfono. La chiamata è solo per chi è in questa sala. Poi torna qui per seguire il coach.</p>
-      </div>
       <div class="coach-box"><svg id="coachLive" viewBox="0 0 400 290" role="img" aria-label="Il coach mostra l'esercizio"></svg></div>
       <div>
         <p class="label">Adesso</p>
@@ -242,6 +238,11 @@
         <button class="btn ghost" id="addBot" type="button">Aggiungi un ospite finto</button>
         <button class="btn ghost" id="fillBots" type="button">Riempi la sala fino a 10</button>
       </div>
+    </div>
+
+    <div class="call" id="callBox" hidden>
+      <a class="btn" id="callLink" target="_blank" rel="noopener noreferrer">Entra in videochiamata</a>
+      <p>Si apre in un'altra scheda con telecamera e microfono. Puoi entrare già adesso per salutarvi. La chiamata è solo per chi è in questa sala: poi torna qui per seguire il coach.</p>
     </div>
 
     <div id="chatBox" class="chat" hidden>
@@ -821,6 +822,16 @@
     var wait = $("#stageWait"), live = $("#stageLive"), fin = $("#stageDone");
     $("#chatBox").hidden = !joined;
     renderChat();
+    var cyc = String(doc.cycle || "");
+    if (joined && /^[A-Za-z0-9]{4,32}$/.test(cyc)) {
+      var dn = getName() || "Ospite";
+      var href = "https://meet.jit.si/PalestraLive-" + id + "-" + cyc + "#userInfo.displayName=" + encodeURIComponent(JSON.stringify(dn)) + "&config.subject=" + encodeURIComponent(JSON.stringify("Palestra Live · " + roomById(id).name));
+      var a = $("#callLink");
+      if (a.getAttribute("href") !== href) a.setAttribute("href", href);
+      $("#callBox").hidden = false;
+    } else {
+      $("#callBox").hidden = true;
+    }
     $("#leave").hidden = !joined;
     $("#leave2").hidden = !joined;
 
@@ -856,16 +867,6 @@
     if (d.phase === "live") {
       joined.sawLive = true;
       wait.hidden = true; live.hidden = false;
-      var cyc = String(doc.cycle || "");
-      if (/^[A-Za-z0-9]{4,32}$/.test(cyc)) {
-        var dn = getName() || "Ospite";
-        var href = "https://meet.jit.si/PalestraLive-" + id + "-" + cyc + "#userInfo.displayName=" + encodeURIComponent(JSON.stringify(dn)) + "&config.subject=" + encodeURIComponent(JSON.stringify("Palestra Live · " + roomById(id).name));
-        var a = $("#callLink");
-        if (a.getAttribute("href") !== href) a.setAttribute("href", href);
-        $("#callBox").hidden = false;
-      } else {
-        $("#callBox").hidden = true;
-      }
       var el_ = now - doc.liveAt, st = stepAt(id, el_), steps = COURSES[id];
       if (st) {
         var step = steps[st.i];
