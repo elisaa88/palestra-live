@@ -1138,7 +1138,7 @@
   }
 
   var anim = { name: null, flip: false, from: null, at: 0, last: null, drawn: 0 };
-  // coach 3D (file coach3d.js + coach.glb accanto alla pagina); se non si carica resta il coach disegnato
+  // coach 3D (file coach3d.js + coach.json accanto alla pagina); se non si carica resta il coach disegnato
   var A2D = { corsa: "marcia", braccia: "saluto", anche: "marcia", torsione: "marcia", affondi_lat: "affondi", piegamenti: "plank", burpee: "squat",
     plank_braccia: "plank", recupero: "marcia", montagna: "respiro", saluto: "saluto", piegamento: "retro", cobra: "plank", triangolo: "guerriero",
     albero: "guerriero", torsione_terra: "riposo", slstretch: "sls", superman: "riposo", crunch: "hundred", deadbug: "hundred", tricipiti: "spalle",
@@ -1155,7 +1155,7 @@
       c3d.holder = holder;
       import("./coach3d.js").then(function (m) {
         var box = document.querySelector(svgSel).parentNode; box.appendChild(holder);
-        return m.createCoach(holder, "./coach.glb", { mat: lk.mat });
+        return m.createCoach(holder, "./coach.json", { mat: lk.mat });
       }).then(function (c) { c3d.coach = c; c3d.state = "ok"; })
         .catch(function (e) { console.warn("coach 3D non disponibile", e); c3d.state = "fail"; if (holder.parentNode) holder.remove(); });
       return false;
