@@ -123,6 +123,8 @@
   .done-box { text-align: left; }
   .done-box h3 { font-family: var(--font-display); font-weight: 700; font-size: 2.6rem; text-transform: uppercase; line-height: 1; }
 
+  .start-now { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .start-now span { color: var(--muted, #666); font-size: .9rem; }
   .tools { border: 2px dashed var(--line); border-radius: 2px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
   .tools .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .tools label { display: flex; gap: 8px; align-items: center; }
@@ -147,7 +149,7 @@
   .msg-head { display: flex; gap: 8px; align-items: baseline; font-size: .75rem; color: var(--muted); }
   .msg-head b { color: var(--ink); font-weight: 600; }
   .chat-form { display: flex; gap: 8px; }
-  .chat-form input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 2px; padding: 9px 12px; }
+  .chat-form input { flex: 1; min-width: 0; width: 0; font: inherit; color: var(--ink); background: var(--bg); border: 2px solid var(--line); border-radius: 2px; padding: 9px 12px; }
   .chat-form input:focus { border-color: var(--accent); outline: none; }
   .cam { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; padding: 16px; }
   .cam-box { background: var(--surface); border-radius: 4px; padding: 16px; width: min(100%, 420px); display: flex; flex-direction: column; gap: 12px; }
@@ -212,6 +214,7 @@
       <div class="clock" id="wClock" aria-live="off">5:00</div>
       <div class="bar"><i id="wBar"></i></div>
       <p class="count" id="wCount"></p>
+      <div class="start-now" id="startBox" hidden><button class="btn" id="startNow" type="button">Inizia ora</button><span>Fa partire subito il corso per tutti quelli in sala.</span></div>
       <div class="coach-box small"><svg id="coachWait" viewBox="0 0 400 290" role="img" aria-label="Il coach ti saluta"></svg><p class="count" id="wCoach"></p></div>
       <div class="seats" id="seats"></div>
     </div>
@@ -547,6 +550,7 @@
   };
 
   function courseMs(id) { return COURSES[id].reduce(function (a, s) { return a + s.s * 1000; }, 0); }
+  function minLabel(s) { var m = Math.floor(s / 60), r = s % 60; return (r >= 30 ? (m ? m + "½" : "½") : String(m)) + " min"; }
   function blocksOf(id) {
     var out = [], t = 0;
     COURSES[id].forEach(function (s, i) {
@@ -573,6 +577,7 @@
   function roomById(id) { return ROOMS.filter(function (r) { return r.id === id; })[0]; }
 
   var db = null, uid = null, isOwner = false, canWrite = null, ready = false;
+  var lives = {};          // id -> { ciclo: {liveAt, liveEndsAt} }  corsi partiti
   var rooms = {};          // id -> {doc, members, loaded}
   var joined = null;       // {id, cycle, joinedAt, sawLive}
   var done = null;         // {id, msg}
@@ -591,7 +596,7 @@
   function hhmm(t) { var d = new Date(Number(t) || 0); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
   function renderChat() {
     if (!viewId || !joined) return;
-    var cyc = (rooms[viewId].doc || {}).cycle;
+    var cyc = joined.cycle;
     var msgs = (chats[viewId] || []).filter(function (m) { return m.cycle === cyc && typeof m.text === "string" && m.text; })
       .sort(function (a, b) { return ((Number(a.at) || 0) - (Number(b.at) || 0)) || (a.id < b.id ? -1 : 1); }).slice(-80);
     var key = viewId + "|" + msgs.map(function (m) { return m.id; }).join(",");
@@ -770,7 +775,7 @@
     catch (e) { toast("Non riesco a cambiare la foto adesso. Riprova tra poco."); }
   });
 
-  ROOMS.forEach(function (r) { rooms[r.id] = { doc: null, members: [], loaded: false }; });
+  ROOMS.forEach(function (r) { rooms[r.id] = { doc: null, members: [], loaded: false }; lives[r.id] = {}; });
 
   function toast(msg) {
     var t = $("#toast"); t.textContent = msg; t.classList.add("show");
@@ -785,17 +790,38 @@
   $("#name").addEventListener("input", function () { try { localStorage.setItem("pl-name", $("#name").value); } catch (e) {} });
 
   /* ---------- stato derivato ---------- */
-  function derive(id, now) {
-    var r = rooms[id], doc = r.doc || {};
-    var active = r.members.filter(function (m) {
-      return doc.cycle && m.cycle === doc.cycle && (m.bot || now - (m.seen || 0) < STALE_MS);
+  function membersOf(id, cycle, now) {
+    return rooms[id].members.filter(function (m) {
+      return cycle && m.cycle === cycle && (m.bot || now - (m.seen || 0) < STALE_MS);
     }).sort(function (a, b) { return (a.joinedAt - b.joinedAt) || (a.id < b.id ? -1 : 1); });
+  }
+  // la sala d'attesa (quella che si vede nella lobby)
+  function derive(id, now) {
+    var doc = rooms[id].doc || {};
+    var active = membersOf(id, doc.cycle, now);
     var n = active.length, phase = "idle";
     if (n > 0) {
-      if (doc.phase === "live") phase = now < doc.liveEndsAt ? "live" : "ending";
+      if (doc.phase === "live") phase = now < doc.liveEndsAt ? "live" : "ending"; // dati della versione precedente
       else if (doc.phase === "waiting") phase = (n >= CAP || now >= doc.endsAt) ? "starting" : "waiting";
     }
+    if (doc.phase === "live" && now >= doc.liveEndsAt) phase = "idle";
     return { n: n, active: active, phase: phase, doc: doc };
+  }
+  // il gruppo di cui faccio parte: in attesa oppure già partito (corso in "live/<ciclo>")
+  function session(id, cycle, now) {
+    var lv = cycle && lives[id][cycle];
+    if (lv && lv.liveAt) {
+      var act = membersOf(id, cycle, now);
+      return { n: act.length, active: act, phase: now < lv.liveEndsAt ? "live" : "ending", doc: { cycle: cycle, liveAt: lv.liveAt, liveEndsAt: lv.liveEndsAt } };
+    }
+    var d = derive(id, now);
+    if (d.doc.cycle === cycle) return d;
+    return { n: 0, active: [], phase: "gone", doc: { cycle: cycle } };
+  }
+  function liveNow(id, now) { // corsi in corso in questa sala: quanti e con quante persone
+    var c = 0, p = 0;
+    for (var k in lives[id]) { var lv = lives[id][k]; if (lv && lv.liveAt && now < lv.liveEndsAt) { c++; p += membersOf(id, k, now).length; } }
+    return { courses: c, people: p };
   }
 
   /* ---------- lobby ---------- */
@@ -831,7 +857,8 @@
   function updateCard(r, now) {
     var c = cards[r.id], d = derive(r.id, now);
     for (var i = 0; i < CAP; i++) c.spots[i].classList.toggle("on", i < d.n);
-    c.count.textContent = d.n + " di " + CAP + " posti occupati";
+    var ln = liveNow(r.id, now);
+    c.count.textContent = d.n + " di " + CAP + " posti occupati" + (ln.courses ? " · in corso adesso: " + ln.people + (ln.people === 1 ? " persona" : " persone") : "");
     c.pill.className = "pill";
     var enter = true, label = "Entra";
     if (d.phase === "idle") {
@@ -881,7 +908,7 @@
     $("#wCoach").textContent = "Coach " + r.coach + " ti aspetta qui. Intanto scaldati.";
     var ul = $("#lSteps"); ul.textContent = "";
     blocksOf(id).forEach(function (bl) {
-      var li = el("li"); li.appendChild(el("span", null, bl.name)); li.appendChild(el("span", null, Math.round(bl.s / 60) + " min")); ul.appendChild(li);
+      var li = el("li"); li.appendChild(el("span", null, bl.name)); li.appendChild(el("span", null, minLabel(bl.s))); ul.appendChild(li);
     });
     window.scrollTo(0, 0);
     updateRoom(Date.now());
@@ -893,11 +920,11 @@
 
   function updateRoom(now) {
     if (!viewId) return;
-    var id = viewId, d = derive(id, now), doc = d.doc;
+    var id = viewId, d = joined ? session(id, joined.cycle, now) : derive(id, now), doc = d.doc;
     var wait = $("#stageWait"), live = $("#stageLive"), fin = $("#stageDone");
     $("#chatBox").hidden = !joined;
     renderChat();
-    var cyc = String(doc.cycle || "");
+    var cyc = String((joined && joined.cycle) || "");
     if (joined && /^[A-Za-z0-9]{4,32}$/.test(cyc)) {
       var dn = getName() || "Ospite";
       var href = "https://meet.jit.si/PalestraLive-" + id + "-" + cyc + "#userInfo.displayName=" + encodeURIComponent(JSON.stringify(dn)) + "&config.subject=" + encodeURIComponent(JSON.stringify("Palestra Live · " + roomById(id).name));
@@ -922,6 +949,12 @@
     // controlli sul mio posto
     var me = d.active.filter(function (m) { return m.id === uid; })[0];
     if (now - joined.joinedAt > GRACE_MS) {
+      if (d.phase === "gone") { // aspetto qualche secondo: i dati del corso appena partito possono arrivare in ritardo
+        joined.goneAt = joined.goneAt || now;
+        if (now - joined.goneAt > 6000) { leave("La sala è stata riaperta. Riprova a entrare.", false); }
+        return;
+      }
+      joined.goneAt = 0;
       if (!me) { leave(joined.sawLive ? "Il corso è finito. Grazie per esserci stato." : "Sei uscito dalla sala perché è stata riaperta. Riprova a entrare.", joined.sawLive); return; }
       if (d.active.indexOf(me) >= CAP) { leave("La sala era già piena. Prova un'altra sala.", false); return; }
     }
@@ -938,6 +971,8 @@
     }
     $("#wCount").textContent = d.n + " di " + CAP + " posti occupati";
     $("#botTools").hidden = !(isOwner && (d.phase === "waiting"));
+    $("#startBox").hidden = d.phase !== "waiting";
+    $("#startNow").disabled = !!busy[id];
 
     if (d.phase === "live") {
       joined.sawLive = true;
@@ -1178,7 +1213,7 @@
     anim.drawn = now;
     var id = viewId, lk = LOOKS[id];
     if (!$("#stageLive").hidden) {
-      var doc = rooms[id].doc || {};
+      var doc = joined ? session(id, joined.cycle, now).doc : {};
       if (!doc.liveAt) return;
       var st = stepAt(id, now - doc.liveAt);
       if (!st) return;
@@ -1222,7 +1257,9 @@
         cycle = newId();
         waitMs = $("#quick").checked && isOwner ? QUICK_WAIT_MS : WAIT_MS;
         await roomRef(id).set({ phase: "waiting", cycle: cycle, endsAt: now + waitMs, waitMs: waitMs, liveAt: null, liveEndsAt: null });
-        (chats[id] || []).forEach(function (m) { if (m.cycle !== cycle) db.doc("rooms/" + id + "/chat/" + m.id).delete().catch(function () {}); });
+        var running = function (c) { var lv = lives[id][c]; return lv && now < lv.liveEndsAt; };
+        (chats[id] || []).forEach(function (m) { if (m.cycle !== cycle && !running(m.cycle)) db.doc("rooms/" + id + "/chat/" + m.id).delete().catch(function () {}); });
+        Object.keys(lives[id]).forEach(function (c) { if (!running(c)) db.doc("rooms/" + id + "/live/" + c).delete().catch(function () {}); });
       }
       await memberRef(id, uid).set({ name: name, joinedAt: now, seen: now, cycle: cycle, photo: myPhotoId || null });
       joined = { id: id, cycle: cycle, joinedAt: now, sawLive: false, waitMs: d.n === 0 ? waitMs : null };
@@ -1238,7 +1275,8 @@
   async function leave(msg, finished) {
     if (!joined) return;
     var id = joined.id, wasLive = joined.sawLive; restored = true;
-    var botIds = rooms[id].members.filter(function (m) { return m.bot; }).map(function (m) { return m.id; });
+    var myCycle = joined.cycle;
+    var botIds = rooms[id].members.filter(function (m) { return m.bot && m.cycle === myCycle; }).map(function (m) { return m.id; });
     joined = null;
     if (finished) { done = { id: id, msg: msg || "Il corso è finito." }; }
     else if (msg) { toast(msg); }
@@ -1249,17 +1287,28 @@
     }
   }
 
-  async function maybeStart() {
+  async function startCourse(now_) {
     if (!joined || busy[joined.id]) return;
-    var id = joined.id, now = Date.now(), d = derive(id, now);
-    if (d.phase !== "starting") return;
-    busy[id] = true;
+    var id = joined.id, cycle = joined.cycle, now = Date.now(), d = derive(id, now);
+    if (d.doc.cycle !== cycle || (d.phase !== "starting" && !(now_ && d.phase === "waiting"))) return;
+    busy[id] = true; tick();
     try {
-      var liveAt = (d.n >= CAP && now < d.doc.endsAt) ? now : d.doc.endsAt;
-      await roomRef(id).update({ phase: "live", liveAt: liveAt, liveEndsAt: liveAt + courseMs(id) });
-    } catch (e) {}
-    busy[id] = false;
+      var liveAt = (now_ || now < d.doc.endsAt) ? now : d.doc.endsAt;
+      try {
+        await db.doc("rooms/" + id + "/live/" + cycle).set({ liveAt: liveAt, liveEndsAt: liveAt + courseMs(id) });
+      } catch (e1) { // regole del database non ancora aggiornate: parte come prima, nella stessa sala
+        await roomRef(id).update({ phase: "live", liveAt: liveAt, liveEndsAt: liveAt + courseMs(id) });
+        busy[id] = false; tick(); return;
+      }
+      lives[id][cycle] = lives[id][cycle] || { liveAt: liveAt, liveEndsAt: liveAt + courseMs(id) };
+      // una sala uguale, libera, subito disponibile per chi arriva
+      if ((rooms[id].doc || {}).cycle === cycle) {
+        await roomRef(id).set({ phase: "idle", cycle: newId(), endsAt: null, waitMs: null, liveAt: null, liveEndsAt: null });
+      }
+    } catch (e) { if (now_) toast("Non riesco a far partire il corso. Riprova."); }
+    busy[id] = false; tick();
   }
+  function maybeStart() { startCourse(false); }
 
   async function heartbeat() {
     if (!joined) return;
@@ -1294,12 +1343,14 @@
     for (var i = 0; i < ROOMS.length; i++) {
       var id = ROOMS[i].id, r = rooms[id];
       if (!r.loaded || !r.doc) continue;
-      var d = derive(id, Date.now());
+      var mine = r.members.filter(function (m) { return m.id === uid; })[0];
+      if (!mine) continue;
+      var d = session(id, mine.cycle, Date.now());
       var me = d.active.filter(function (m) { return m.id === uid; })[0];
       if (me && (d.phase === "waiting" || d.phase === "live" || d.phase === "starting")) {
         restored = true;
         if (me.name && !getName()) $("#name").value = me.name;
-        joined = { id: id, cycle: d.doc.cycle, joinedAt: me.joinedAt - GRACE_MS, sawLive: d.phase === "live" };
+        joined = { id: id, cycle: mine.cycle, joinedAt: me.joinedAt - GRACE_MS, sawLive: d.phase === "live" };
         showRoom(id);
         return;
       }
@@ -1313,6 +1364,7 @@
     $("#back").addEventListener("click", function () { showLobby(); });
     $("#addBot").addEventListener("click", function () { addBots(1); });
     $("#fillBots").addEventListener("click", function () { addBots(CAP); });
+    $("#startNow").addEventListener("click", function () { startCourse(true); });
     document.addEventListener("visibilitychange", function () { if (!document.hidden) { heartbeat(); tick(); } });
     setInterval(tick, 1000);
     requestAnimationFrame(animFrame);
@@ -1362,6 +1414,10 @@
       db.collection("rooms/" + r.id + "/chat").onSnapshot(function (s) {
         chats[r.id] = s.docs.map(function (dd) { var v = Object.assign({}, dd.data() || {}); v.id = dd.id; return v; });
         renderChat();
+      }, function () {});
+      db.collection("rooms/" + r.id + "/live").onSnapshot(function (s) {
+        var o = {}; s.docs.forEach(function (dd) { o[dd.id] = dd.data() || {}; }); lives[r.id] = o;
+        tryRestore(); tick();
       }, function () {});
       db.collection("rooms/" + r.id + "/members").onSnapshot(function (s) {
         rooms[r.id].members = s.docs.map(function (dd) { var v = Object.assign({}, dd.data() || {}); v.id = dd.id; return v; });

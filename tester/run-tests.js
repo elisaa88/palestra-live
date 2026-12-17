@@ -6,7 +6,17 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 const path = require("path");
 
-const HTML = fs.readFileSync(process.argv[2] || path.join(__dirname, "index.html"), "utf8");
+const HTML_PATH = process.argv[2] || path.join(__dirname, "index.html");
+const HTML = fs.readFileSync(HTML_PATH, "utf8");
+// file del coach 3D accanto alla pagina (coach3d.js + coach.json)
+const readSide = (f) => { try { return fs.readFileSync(path.join(path.dirname(HTML_PATH), f)); } catch (e) { return null; } };
+const COACH_JS = readSide("coach3d.js"), COACH_JSON = readSide("coach.json");
+// dati dei corsi letti dal codice della pagina (COURSES non è raggiungibile dall'esterno)
+function pageCourses() {
+  const a = HTML.indexOf("  var X = {"), b = HTML.indexOf("  function stepAt(");
+  if (a < 0 || b < 0) throw new Error("non trovo la definizione dei corsi nella pagina");
+  return new Function(HTML.slice(a, b) + ";return { COURSES: COURSES, blocksOf: blocksOf, courseMs: courseMs };")();
+}
 const ORIGIN = "http://localhost:5599"; // localhost = contesto sicuro, serve per la fotocamera
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
@@ -67,6 +77,9 @@ async function newPerson(browser, opts) {
   await ctx.route("**/*", (r) => {
     const u = r.request().url();
     if (u.startsWith(ORIGIN + "/_blob/")) return r.fulfill({ body: PNG, contentType: "image/png" });
+    const pth = u.startsWith(ORIGIN) ? new URL(u).pathname : "";
+    if (pth === "/coach3d.js") return opts.no3d || !COACH_JS ? r.fulfill({ status: 404, body: "not found", contentType: "text/plain" }) : r.fulfill({ body: COACH_JS, contentType: "text/javascript" });
+    if (pth === "/coach.json") return opts.no3d || !COACH_JSON ? r.fulfill({ status: 404, body: "not found", contentType: "text/plain" }) : r.fulfill({ body: COACH_JSON, contentType: "application/json" });
     if (u.startsWith(ORIGIN)) return r.fulfill({ body: HTML, contentType: "text/html" });
     return r.abort();
   });
@@ -108,7 +121,7 @@ const vis = (p, s) => p.locator(s).first().isVisible();
 async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(roomIdx).click(); await p.waitForTimeout(500); }
 
 (async () => {
-  const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+  const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 
   await test("T01", "La lobby si apre con 4 sale e nessun errore", async () => {
     const p = await newPerson(browser, { uid: "u_a", name: "Elisa" });
@@ -171,10 +184,11 @@ async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(r
     await enter(a); await enter(b);
     expect(await vis(a, "#changePhoto"), "manca 'Carica una tua foto'");
     await a.setInputFiles("#photoFile", { name: "me.png", mimeType: "image/png", buffer: PNG });
-    await a.waitForTimeout(1200);
+    await a.waitForFunction(() => document.querySelector("#myPhoto").getAttribute("src").startsWith("/_blob/") && document.querySelector("#changePhoto").textContent === "Cambia foto", null, { timeout: 8000 }).catch(() => {});
     const src = await a.getAttribute("#myPhoto", "src");
     expect(src.startsWith("/_blob/"), "la foto in alto non è cambiata: " + src);
-    expect((await txt(a, "#changePhoto")) === "Cambia foto", "il link non dice 'Cambia foto'");
+    const lbl = await a.textContent("#changePhoto");
+    expect(lbl === "Cambia foto", "il link non dice 'Cambia foto' ma '" + lbl + "'");
     expect(await vis(a, "#resetPhoto"), "manca 'Usa la foto dell'account'");
     await b.waitForTimeout(500);
     const bs = await b.locator(".seat.on .tile img").evaluateAll((l) => l.map((i) => i.getAttribute("src")));
@@ -297,7 +311,8 @@ async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(r
     await enter(o, 3); await o.click("#fillBots");
     await o.clock.runFor(4000);
     expect(await vis(o, "#stageLive"), "il corso non è partito");
-    await o.clock.runFor(4 * 60 * 1000);
+    // corso da 40 minuti: salto avanti senza far girare ogni fotogramma dell'animazione
+    await o.clock.fastForward(40 * 60 * 1000); await o.clock.runFor(3000);
     expect(await vis(o, "#stageDone"), "dopo la fine non compare 'Corso finito'");
     await o.click("#back");
     expect(await vis(o, "#lobby"), "'Torna alle sale' non funziona");
@@ -311,7 +326,12 @@ async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(r
     expect((await over()) <= 0, "la lobby esce dallo schermo di " + (await over()) + "px");
     await a.screenshot({ path: path.join(__dirname, "shot-phone-lobby.png") });
     await enter(a);
-    expect((await over()) <= 0, "la sala esce dallo schermo di " + (await over()) + "px");
+    if ((await over()) > 0) {
+      const who = await a.evaluate(() => [...document.querySelectorAll("#room *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && e.offsetParent !== null && ![...e.children].some((c) => c.getBoundingClientRect().right > innerWidth + 1))
+        .slice(0, 6).map((e) => (e.id ? "#" + e.id : e.tagName.toLowerCase() + "." + e.className) + "(" + Math.round(e.getBoundingClientRect().right) + ")").join(", "));
+      const kids = await a.evaluate(() => [...document.querySelector("#room").children].filter((e) => !e.hidden).map((e) => { const o = e.style.width; e.style.width = "min-content"; const w = Math.round(e.getBoundingClientRect().width); e.style.width = o; return (e.id || e.className || e.tagName) + " min " + w; }).join(", ") + " | body " + document.body.getBoundingClientRect().width + " " + getComputedStyle(document.body).display + " pad " + getComputedStyle(document.body).padding);
+      throw new Error("la sala esce dallo schermo di " + (await over()) + "px: " + who + " | " + kids);
+    }
     await a.screenshot({ path: path.join(__dirname, "shot-phone-room.png") });
   });
 
@@ -340,9 +360,97 @@ async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(r
       broadcastDelay = 0;
       await o.waitForTimeout(1200);
       const c2 = await txt(o, "#wClock");
-      expect(atteso.test(c2), "dopo l'arrivo dei dati timer inatteso: " + c2);
+      // dopo ~2-3 s il timer veloce può essere già sceso a 0:17-0:18: va bene
+      expect((quick ? /^0:(1[5-9]|20)$/ : atteso).test(c2), "dopo l'arrivo dei dati timer inatteso: " + c2);
       await o.context().close(); pages = []; reset();
     }
+  });
+
+  await test("T25", "Corsi da 40 minuti: ogni sala dura 2400 s, riscaldamento 3 min, ultimo blocco 3 min", async () => {
+    const C = pageCourses();
+    const ids = Object.keys(C.COURSES);
+    expect(ids.length === 4, "le sale nei corsi sono " + ids.length);
+    for (const id of ids) {
+      const steps = C.COURSES[id];
+      const tot = steps.reduce((a, x) => a + x.s, 0);
+      expect(tot === 2400, id + ": durata " + tot + " s invece di 2400");
+      const warm = steps.filter((x) => x.b.split(" · ")[0] === "Riscaldamento");
+      expect(steps[0].b === "Riscaldamento", id + ": il primo blocco è '" + steps[0].b + "'");
+      expect(warm.reduce((a, x) => a + x.s, 0) === 180, id + ": il riscaldamento non dura 180 s");
+      const bl = C.blocksOf(id);
+      expect(bl[bl.length - 1].s === 180, id + ": l'ultimo blocco (" + bl[bl.length - 1].name + ") dura " + bl[bl.length - 1].s + " s");
+    }
+    // e dal database: quando il corso parte, fine - inizio = 40 minuti
+    const o = await newPerson(browser, { uid: "u_o", name: "Elisa", owner: true });
+    await enter(o, 1); await o.click("#fillBots"); await o.waitForTimeout(3500);
+    const d = store["rooms/hiit"];
+    expect(d && d.phase === "live", "il corso non è partito: " + JSON.stringify(d));
+    expect(d.liveEndsAt - d.liveAt === 2400000, "durata nel database: " + (d.liveEndsAt - d.liveAt) + " ms");
+  });
+
+  await test("T26", "Durante il corso: blocco, esercizio, tempo rimasto, 'poi:' e elenco dei blocchi", async () => {
+    const C = pageCourses();
+    const o = await newPerson(browser, { uid: "u_o", name: "Elisa", owner: true, clock: true });
+    await enter(o, 0); await o.click("#fillBots"); await o.clock.runFor(4000);
+    expect(await vis(o, "#stageLive"), "il corso non è partito");
+    const st = C.COURSES.yoga, bl = C.blocksOf("yoga");
+    expect((await o.textContent("#lBlock")) === "Riscaldamento", "blocco: " + (await o.textContent("#lBlock")));
+    expect((await o.textContent("#lStep")) === st[0].n, "esercizio: " + (await o.textContent("#lStep")));
+    const left = await o.textContent("#lLeft");
+    expect(left.includes("rimasti") && left.includes(" · poi: " + st[1].n), "tempo rimasto: " + left);
+    const lis = await o.locator("#lSteps li").evaluateAll((l) => l.map((x) => ({ t: x.textContent, c: x.className })));
+    expect(lis.length === bl.length, "l'elenco ha " + lis.length + " righe invece di " + bl.length + " blocchi");
+    lis.forEach((x, i) => expect(x.t.includes(bl[i].name) && x.t.includes("min"), "riga " + (i + 1) + ": " + x.t));
+    expect(lis[0].c === "now" && lis.slice(1).every((x) => x.c === ""), "classi: " + lis.map((x) => x.c).join(","));
+    // dopo il riscaldamento (3 min) si passa al secondo blocco
+    // salto a piccoli passi, così il "battito" di presenza (ogni 30 s) continua a partire come nella realtà
+    const target = store["rooms/yoga"].liveAt + 182000;
+    while ((await o.evaluate(() => Date.now())) < target - 1500) { await o.clock.fastForward(15000); await o.clock.runFor(500); }
+    await o.clock.runFor(1500);
+    expect((await o.textContent("#lBlock")).startsWith(bl[1].name), "dopo 3 min blocco: " + (await o.textContent("#lBlock")) + " / " + (await o.textContent("#lLeft")) + " / trascorsi " + ((await o.evaluate(() => Date.now())) - store["rooms/yoga"].liveAt) + " ms / live " + (await vis(o, "#stageLive")) + " / err " + o.errors.join("|"));
+    const c2 = await o.locator("#lSteps li").evaluateAll((l) => l.map((x) => x.className));
+    expect(c2[0] === "done" && c2[1] === "now", "classi dopo 3 min: " + c2.join(","));
+    expect(o.errors.length === 0, "errori: " + o.errors.join(" | "));
+  });
+
+  await test("T27", "Coach 3D: in sala d'attesa compare il coach 3D (canvas) al posto del disegno", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa" });
+    const reqs = [];
+    a.on("request", (r) => reqs.push(new URL(r.url()).pathname));
+    await enter(a);
+    await a.waitForSelector("#stageWait .coach-box.has3d #c3d canvas", { timeout: 20000 }).catch(() => {});
+    const ok = await a.evaluate(() => { const b = document.querySelector("#coachWait").parentNode; return { has3d: b.classList.contains("has3d"), canvas: !!b.querySelector("#c3d canvas") }; });
+    expect(ok.canvas, "nessun canvas 3D nel box del coach dopo 20 s");
+    expect(ok.has3d, "il box del coach non ha la classe has3d");
+    expect(reqs.includes("/coach3d.js") && reqs.includes("/coach.json"), "file richiesti: " + reqs.join(","));
+    const size = await a.locator("#c3d canvas").first().boundingBox();
+    expect(size && size.width > 50 && size.height > 50, "il canvas è troppo piccolo: " + JSON.stringify(size));
+    await a.screenshot({ path: path.join(__dirname, "shot-coach3d.png") });
+    expect(a.errors.length === 0, "errori: " + a.errors.join(" | "));
+  });
+
+  await test("T28", "Coach 3D non disponibile (404): resta il coach disegnato, senza errori", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa", no3d: true });
+    await enter(a); await a.waitForTimeout(3000);
+    expect((await a.locator("#c3d").count()) === 0, "#c3d è rimasto nella pagina");
+    expect(!(await a.evaluate(() => document.querySelector("#coachWait").parentNode.classList.contains("has3d"))), "il box ha ancora has3d");
+    expect(await vis(a, "#coachWait"), "il coach disegnato non si vede");
+    const n = await a.evaluate(() => document.querySelector("#coachWait").childElementCount);
+    expect(n > 0, "il coach disegnato è vuoto");
+    expect(a.errors.length === 0, "errori: " + a.errors.join(" | "));
+  });
+
+  await test("T29", "Elenco dei blocchi: la somma dei minuti mostrati fa 40 in ogni sala", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa" });
+    const bad = [];
+    for (let i = 0; i < 4; i++) {
+      await enter(a, i);
+      const mins = await a.locator("#lSteps li").evaluateAll((l) => l.map((x) => parseInt(x.lastChild.textContent)));
+      const sum = mins.reduce((x, y) => x + y, 0);
+      if (sum !== 40) bad.push((await txt(a, "#rTitle")) + ": " + mins.join("+") + "=" + sum);
+      await a.click("#leave2"); await a.waitForTimeout(500);
+    }
+    expect(bad.length === 0, "somma diversa da 40 -> " + bad.join("; "));
   });
 
   await browser.close();

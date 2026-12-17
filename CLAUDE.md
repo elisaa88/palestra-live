@@ -24,6 +24,6 @@
 - Nell'app Claude la fotocamera è bloccata: funziona aprendo la pagina dal browser.
 
 ## Tester
-- `tester/run-tests.js` (Playwright, servizi Claude finti); agente in `.claude/agents/tester.md`.
-- Project manager: `.claude/agents/project-manager.md`; documenti in `docs/` (requisiti BR/AC, business, tracciabilità). Solo su richiesta.
+- `tester/run-tests.js` (Playwright, servizi Claude finti); agente "Elisa" in `.claude/agents/tester.md`.
+- Project manager "Giovanna": `.claude/agents/project-manager.md`; documenti in `docs/` (requisiti BR/AC, business, tracciabilità). Solo su richiesta.
 - Esegui con output su file, non con pipe: `cd tester && node run-tests.js ../pagina/index.html > risultato.txt 2>&1`.

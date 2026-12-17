@@ -32,6 +32,15 @@ service cloud.firestore {
         allow delete: if signedIn();
       }
 
+      // Corsi partiti: orario di inizio e di fine di ogni gruppo
+      match /live/{cycle} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && knownRoom(room)
+          && request.resource.data.keys().hasOnly(['liveAt', 'liveEndsAt'])
+          && request.resource.data.liveAt is number && request.resource.data.liveEndsAt is number;
+        allow delete: if signedIn();
+      }
+
       // Chat della sala: ognuno scrive solo a nome suo, massimo 200 caratteri
       match /chat/{msg} {
         allow read: if signedIn();
