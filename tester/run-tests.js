@@ -126,7 +126,16 @@ async function test(id, title, fn) {
 function expect(cond, msg) { if (!cond) throw new Error(msg); }
 const txt = (p, s) => p.locator(s).first().innerText();
 const vis = (p, s) => p.locator(s).first().isVisible();
-async function enter(p, roomIdx = 0) { await p.locator("#grid .card .btn").nth(roomIdx).click(); await p.waitForTimeout(500); }
+// le schede "gemelle" (.card.twin, corsi che si stanno allenando) non contano: roomIdx è la sala principale (0 = Yoga … 4 = Personal)
+async function enter(p, roomIdx = 0) { await p.locator("#grid .card:not(.twin) .btn").nth(roomIdx).click(); await p.waitForTimeout(500); }
+// testo dentro la scheda principale di una sala nella lobby (senza le gemelle): mtxt(p, 0, ".pill")
+const mtxt = (p, i, sub) => p.locator("#grid > .card:not(.twin)").nth(i).locator(sub).first().innerText();
+// tutte le schede della lobby, in ordine: [{twin, title, pill, status, count, btn, dis}]
+const lobbyCards = (p) => p.evaluate(() => [...document.querySelectorAll("#grid > .card")].map((c) => ({
+  twin: c.classList.contains("twin"), title: c.querySelector("h2").textContent, pill: (c.querySelector(".pill") || {}).textContent,
+  status: (c.querySelector(".status") || {}).textContent, count: (c.querySelector(".count") || {}).textContent,
+  btn: c.querySelector(".btn").textContent, dis: c.querySelector(".btn").disabled })));
+const showCards = (l) => l.map((c) => (c.twin ? "[gemella] " : "") + c.title + " / " + c.pill + " / " + c.count + " / " + c.btn + (c.dis ? " (spento)" : "")).join(" | ");
 // il corso partito si salva in rooms/<sala>/live/<ciclo>: restituisce {cycle, liveAt, liveEndsAt} (il primo trovato)
 function liveDoc(room) { const k = Object.keys(store).find((x) => x.startsWith("rooms/" + room + "/live/")); return k ? Object.assign({ cycle: k.split("/").pop() }, store[k]) : null; }
 const overX = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -287,12 +296,15 @@ const liveVideos = (p) => p.evaluate(() => [...document.querySelectorAll("#seats
     const g = await newPerson(browser, { uid: "u_g", name: "Luca" });
     await enter(o, 0); await o.click("#fillBots"); await g.waitForTimeout(3500);
     expect(await vis(o, "#stageLive"), "il corso non è partito");
-    const b = g.locator("#grid .card .btn").nth(0);
+    const b = g.locator("#grid .card:not(.twin) .btn").nth(0);
     expect(!(await b.isDisabled()) && (await b.innerText()) === "Entra", "il pulsante non è 'Entra' attivo: " + (await b.innerText()));
-    const pill = await txt(g, "#grid .card:nth-child(1) .pill");
+    const pill = await mtxt(g, 0, ".pill");
     expect(pill.toLowerCase() === "libera", "la sala non è 'Libera' ma '" + pill + "'");
-    const cnt = await txt(g, "#grid .card:nth-child(1) .count");
-    expect(cnt.includes("in corso adesso: 10 persone"), "conteggio: " + cnt);
+    // con le sale gemelle (T46+) le 10 persone si vedono nella scheda "Yoga 1", non più "in corso adesso"
+    const cnt = await mtxt(g, 0, ".count");
+    expect(cnt === "0 di 10 posti occupati", "conteggio: " + cnt);
+    const tw = await g.locator("#grid .card.twin .count").allInnerTexts();
+    expect(tw.length === 1 && tw[0] === "10 persone si stanno allenando", "scheda gemella: " + JSON.stringify(tw));
   });
 
   await test("T17", "Videochiamata: ogni sala e ogni corso hanno un link diverso", async () => {
@@ -341,7 +353,7 @@ const liveVideos = (p) => p.evaluate(() => [...document.querySelectorAll("#seats
     await o.click("#back");
     expect(await vis(o, "#lobby"), "'Torna alle sale' non funziona");
     await o.clock.runFor(2000);
-    expect((await txt(o, "#grid .card:nth-child(4) .pill")).toLowerCase() === "libera", "la sala non torna libera: " + (await txt(o, "#grid .card:nth-child(4) .pill")));
+    expect((await mtxt(o, 3, ".pill")).toLowerCase() === "libera", "la sala non torna libera: " + (await mtxt(o, 3, ".pill")));
   });
 
   await test("T22", "Telefono: niente scorrimento in orizzontale (lobby, sala d'attesa e corso)", async () => {
@@ -504,20 +516,22 @@ const liveVideos = (p) => p.evaluate(() => [...document.querySelectorAll("#seats
     expect(a.errors.length + b.errors.length === 0, "errori: " + a.errors.concat(b.errors).join(" | "));
   });
 
-  await test("T31", "Durante un corso la lobby mostra la sala 'Libera' e 'in corso adesso: N persone'", async () => {
+  await test("T31", "Durante un corso la lobby mostra la sala 'Libera' e la scheda gemella con N persone", async () => {
     const a = await newPerson(browser, { uid: "u_a", name: "Elisa" });
     const b = await newPerson(browser, { uid: "u_b", name: "Marco" });
     const c = await newPerson(browser, { uid: "u_c", name: "Sara" });
     await enter(a, 1); await enter(b, 1);
     await a.click("#startNow"); await c.waitForTimeout(2500);
-    const pill = await txt(c, "#grid .card:nth-child(2) .pill");
+    const pill = await mtxt(c, 1, ".pill");
     expect(pill.toLowerCase() === "libera", "la sala non è 'Libera' ma '" + pill + "'");
-    const cnt = await txt(c, "#grid .card:nth-child(2) .count");
-    expect(cnt.startsWith("0 di 10") && cnt.includes("in corso adesso: 2 persone"), "conteggio: " + cnt);
-    const btn = c.locator("#grid .card .btn").nth(1);
+    const cnt = await mtxt(c, 1, ".count");
+    expect(cnt === "0 di 10 posti occupati", "conteggio: " + cnt);
+    const tw = await c.locator("#grid .card.twin .count").allInnerTexts();
+    expect(tw.length === 1 && tw[0] === "2 persone si stanno allenando", "scheda gemella: " + JSON.stringify(tw));
+    const btn = c.locator("#grid .card:not(.twin) .btn").nth(1);
     expect(!(await btn.isDisabled()), "il pulsante Entra è disattivato: " + (await btn.innerText()));
     // le altre sale non dicono 'in corso adesso'
-    expect(!(await txt(c, "#grid .card:nth-child(1) .count")).includes("in corso"), "una sala senza corso dice 'in corso adesso'");
+    expect(!(await mtxt(c, 0, ".count")).includes("in corso"), "una sala senza corso dice 'in corso adesso'");
   });
 
   await test("T32", "Chi entra dopo inizia un gruppo nuovo: il primo continua, chat e link diversi", async () => {
@@ -546,9 +560,11 @@ const liveVideos = (p) => p.evaluate(() => [...document.querySelectorAll("#seats
     expect((await txt(a, "#chatList")).includes("ciao dal primo gruppo"), "la chat del primo gruppo è sparita quando è entrata C");
     expect(await vis(a, "#stageLive") && await vis(b, "#stageLive"), "il primo gruppo non è più nel corso");
     expect((await txt(a, "#lCount")).includes("2 persone"), "A ora conta: " + (await txt(a, "#lCount")));
-    const cnt = await txt(d, "#grid .card:nth-child(1) .count");
-    expect(cnt.startsWith("1 di 10") && cnt.includes("in corso adesso: 2 persone"), "lobby di D: " + cnt);
-    expect((await txt(d, "#grid .card:nth-child(1) .pill")).toLowerCase() === "in attesa", "la sala per D non è 'In attesa'");
+    const cnt = await mtxt(d, 0, ".count");
+    expect(cnt === "1 di 10 posti occupati", "lobby di D: " + cnt);
+    const tw = await d.locator("#grid .card.twin .count").allInnerTexts();
+    expect(tw.length === 1 && tw[0] === "2 persone si stanno allenando", "lobby di D, scheda gemella: " + JSON.stringify(tw));
+    expect((await mtxt(d, 0, ".pill")).toLowerCase() === "in attesa", "la sala per D non è 'In attesa'");
     // dopo qualche secondo nessuno viene buttato fuori
     await a.waitForTimeout(7000);
     expect(await vis(a, "#stageLive") && await vis(c, "#stageWait"), "dopo 7 s qualcuno è uscito dalla sala");
@@ -650,7 +666,9 @@ const liveVideos = (p) => p.evaluate(() => [...document.querySelectorAll("#seats
     expect(await vis(a, "#stageLive"), "il corso di A si è interrotto");
     const lives = Object.keys(store).filter((k) => k.startsWith("rooms/pilates/live/"));
     expect(lives.length === 2, "corsi salvati: " + lives.length + " invece di 2");
-    expect((await txt(a, "#grid .card:nth-child(3) .count")).includes("in corso adesso: 2 persone"), "lobby: " + (await txt(a, "#grid .card:nth-child(3) .count")));
+    // con le sale gemelle: due schede "Pilates 1" e "Pilates 2" da 1 persona ciascuna (prima: "in corso adesso: 2 persone")
+    const tw = await a.locator("#grid .card.twin .count").evaluateAll((l) => l.map((x) => x.textContent));
+    expect(tw.length === 2 && tw.every((x) => x === "1 persona si sta allenando"), "lobby (schede gemelle): " + JSON.stringify(tw));
   });
 
   await test("T38", "Scritta nel riquadro del coach: in attesa 'Si parte tra m:ss', nel corso esercizio e tempo rimasto", async () => {
@@ -810,6 +828,142 @@ const liveVideos = (p) => p.evaluate(() => [...document.querySelectorAll("#seats
     const cycles = [...new Set(resets.map((x) => x.data.cycle))];
     // se la sala viene riaperta più volte con cicli diversi, chi entra nel frattempo può essere buttato fuori ("La sala è stata riaperta")
     expect(cycles.length === 1, "la sala è stata riaperta " + resets.length + " volte con " + cycles.length + " cicli diversi");
+  });
+
+  // ---------- Sale gemelle (T46+) ----------
+  const NAMES = ["Yoga", "HIIT", "Pilates", "Stretching", "Personal trainer"];
+
+  await test("T46", "Sale gemelle: senza corsi partiti c'è una sola scheda per sala, con il nome semplice e 'N di 10 posti occupati'", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa" });
+    const c = await newPerson(browser, { uid: "u_c", name: "Sara" });
+    let l = await lobbyCards(c);
+    expect(l.length === 5 && !l.some((x) => x.twin), "schede: " + showCards(l));
+    expect(l.map((x) => x.title).join(",") === NAMES.join(","), "titoli: " + l.map((x) => x.title).join(","));
+    expect(l[0].count === "0 di 10 posti occupati", "conteggio Yoga vuota: " + l[0].count);
+    await enter(a, 0); await c.waitForTimeout(800);
+    l = await lobbyCards(c);
+    expect(l.length === 5 && !l.some((x) => x.twin), "con una persona in attesa compare una gemella: " + showCards(l));
+    expect(l[0].title === "Yoga" && l[0].pill === "In attesa", "Yoga in attesa: " + showCards(l));
+    expect(l[0].count === "1 di 10 posti occupati", "conteggio: '" + l[0].count + "'");
+    expect(!l.some((x) => /in corso adesso/.test(x.count)), "c'è ancora 'in corso adesso': " + showCards(l));
+  });
+
+  await test("T47", "Sale gemelle: con 'Inizia ora' compare 'Yoga 1' (in allenamento) prima di 'Yoga 2' libera ed entrabile", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa" });
+    const c = await newPerson(browser, { uid: "u_c", name: "Sara" });
+    await enter(a, 0); await a.click("#startNow"); await c.waitForTimeout(2500);
+    expect(await vis(a, "#stageLive"), "il corso non è partito");
+    const l = await lobbyCards(c);
+    expect(l.length === 6 && l.filter((x) => x.twin).length === 1, "schede: " + showCards(l));
+    const t = l[0], m = l[1];
+    expect(t.twin && !m.twin, "la gemella non sta subito prima della Yoga principale: " + showCards(l));
+    expect(t.title === "Yoga 1", "titolo gemella: " + t.title);
+    expect(t.pill === "In allenamento", "pill gemella: " + t.pill);
+    expect(/^Il corso finisce tra (40:00|39:5\d)$/.test(t.status), "stato gemella: '" + t.status + "'");
+    expect(t.count === "1 persona si sta allenando", "persone gemella: '" + t.count + "'");
+    expect(t.btn === "Si sta allenando" && t.dis, "pulsante gemella: " + t.btn + " spento=" + t.dis);
+    expect(m.title === "Yoga 2" && m.pill === "Libera" && m.btn === "Entra" && !m.dis, "scheda principale: " + showCards([m]));
+    expect(m.count === "0 di 10 posti occupati", "conteggio principale: '" + m.count + "'");
+    expect(l.slice(2).map((x) => x.title).join(",") === NAMES.slice(1).join(","), "le altre sale sono cambiate: " + showCards(l.slice(2)));
+    expect(await c.locator("#grid .card.twin").first().isVisible(), "la scheda gemella non si vede");
+    // dalla scheda principale si entra in un gruppo nuovo, in attesa
+    await enter(c, 0); await c.waitForTimeout(800);
+    expect(await vis(c, "#stageWait") && !(await vis(c, "#stageLive")), "entrando da 'Yoga 2' non sono in sala d'attesa");
+    expect(store["rooms/yoga/members/u_c"].cycle !== store["rooms/yoga/members/u_a"].cycle, "C è finita nel gruppo che si sta allenando");
+    expect(a.errors.length + c.errors.length === 0, "errori: " + a.errors.concat(c.errors).join(" | "));
+  });
+
+  await test("T48", "Sale gemelle: due corsi Yoga partiti -> 'Yoga 1' e 'Yoga 2' in ordine di partenza, la libera è 'Yoga 3'", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa", no3d: true });
+    const a2 = await newPerson(browser, { uid: "u_a2", name: "Anna", no3d: true });
+    const b = await newPerson(browser, { uid: "u_b", name: "Marco", no3d: true });
+    const c = await newPerson(browser, { uid: "u_c", name: "Sara", no3d: true });
+    await enter(a, 0); await enter(a2, 0); await a.click("#startNow"); await a.waitForTimeout(2000);
+    await enter(b, 0); await b.waitForTimeout(800); await b.click("#startNow"); await c.waitForTimeout(2500);
+    expect(await vis(b, "#stageLive") && await vis(a, "#stageLive"), "i due corsi non sono tutti e due partiti");
+    const l = await lobbyCards(c);
+    expect(l.length === 7, "schede: " + showCards(l));
+    expect(l[0].twin && l[1].twin && !l[2].twin, "ordine schede: " + showCards(l));
+    expect(l[0].title === "Yoga 1" && l[0].count === "2 persone si stanno allenando", "prima gemella (corso partito per primo, 2 persone): " + showCards([l[0]]));
+    expect(l[1].title === "Yoga 2" && l[1].count === "1 persona si sta allenando", "seconda gemella (1 persona): " + showCards([l[1]]));
+    expect(l[0].pill === "In allenamento" && l[1].pill === "In allenamento" && l[0].dis && l[1].dis, "pill/pulsanti gemelle: " + showCards(l.slice(0, 2)));
+    expect(l[2].title === "Yoga 3" && l[2].btn === "Entra" && !l[2].dis, "scheda principale: " + showCards([l[2]]));
+    expect(l.slice(3).map((x) => x.title).join(",") === NAMES.slice(1).join(","), "le altre sale: " + showCards(l.slice(3)));
+    // dopo qualche secondo l'ordine resta lo stesso
+    await c.waitForTimeout(3000);
+    const l2 = await lobbyCards(c);
+    expect(l2.map((x) => x.title + "/" + x.count).join("|") === l.map((x) => x.title + "/" + x.count).join("|"), "dopo 3 s la lobby è cambiata: " + showCards(l2));
+  });
+
+  await test("T49", "Sale gemelle: quando escono tutti dal corso la scheda 'Yoga 1' sparisce e torna 'Yoga'", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa", no3d: true });
+    const c = await newPerson(browser, { uid: "u_c", name: "Sara", no3d: true });
+    await enter(a, 0); await a.click("#startNow"); await c.waitForTimeout(2500);
+    let l = await lobbyCards(c);
+    expect(l.length === 6 && l[0].title === "Yoga 1", "la gemella non compare: " + showCards(l));
+    await a.click("#leave2"); await c.waitForTimeout(1500);
+    l = await lobbyCards(c);
+    expect(l.length === 5 && !l.some((x) => x.twin), "dopo l'uscita la gemella resta: " + showCards(l));
+    expect(l[0].title === "Yoga" && l[0].btn === "Entra" && !l[0].dis, "la principale non torna 'Yoga': " + showCards([l[0]]));
+    // anche nella lobby di chi è uscita
+    const la = await lobbyCards(a);
+    expect(la.length === 5 && la[0].title === "Yoga", "lobby di A: " + showCards(la));
+  });
+
+  await test("T50", "Sale gemelle: a fine corso (orario di fine passato) la scheda gemella sparisce anche se la persona è ancora collegata", async () => {
+    const c = await newPerson(browser, { uid: "u_c", name: "Sara", no3d: true });
+    const now = Date.now();
+    // corso finto scritto nel database: 1 persona collegata, finisce tra 4 secondi
+    store["rooms/yoga"] = { phase: "idle", cycle: "cnuovo", endsAt: null };
+    store["rooms/yoga/live/cvecchio"] = { liveAt: now - 60000, liveEndsAt: now + 4000 };
+    store["rooms/yoga/members/u_x"] = { name: "Persona", joinedAt: now - 70000, seen: now, cycle: "cvecchio", photo: null };
+    broadcast(); await c.waitForTimeout(1200);
+    let l = await lobbyCards(c);
+    expect(l.length === 6 && l[0].twin && l[0].title === "Yoga 1" && l[1].title === "Yoga 2", "la gemella non compare: " + showCards(l));
+    expect(/^Il corso finisce tra 0:0[1-4]$/.test(l[0].status), "stato: '" + l[0].status + "'");
+    await c.waitForTimeout(4500);
+    l = await lobbyCards(c);
+    expect(l.length === 5 && !l.some((x) => x.twin) && l[0].title === "Yoga", "dopo la fine del corso: " + showCards(l));
+    expect(c.errors.length === 0, "errori: " + c.errors.join(" | "));
+  });
+
+  await test("T51", "Sale gemelle: la sala Personal trainer non ha mai schede gemelle", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa", no3d: true });
+    const c = await newPerson(browser, { uid: "u_c", name: "Sara", no3d: true });
+    await enter(a, 4); await c.waitForTimeout(800);
+    // anche con un "corso" scritto per sbaglio nel database della sala Personal trainer
+    const now = Date.now();
+    store["rooms/personal/live/czz"] = { liveAt: now - 1000, liveEndsAt: now + 2400000 };
+    store["rooms/personal/members/u_y"] = { name: "Altra", joinedAt: now, seen: now, cycle: "czz", photo: null };
+    broadcast(); await c.waitForTimeout(1500);
+    const l = await lobbyCards(c);
+    expect(l.length === 5 && !l.some((x) => x.twin), "schede: " + showCards(l));
+    expect(l[4].title === "Personal trainer", "titolo: " + l[4].title);
+    expect(l[4].pill === "Lezione in corso" && l[4].count === "1 di 5 posti occupati", "scheda Personal trainer: " + showCards([l[4]]));
+  });
+
+  await test("T52", "Sale gemelle: il corso parte a timer scaduto (20 s) e compare 'Stretching 1'", async () => {
+    const o = await newPerson(browser, { uid: "u_o", name: "Elisa", owner: true, no3d: true });
+    const c = await newPerson(browser, { uid: "u_c", name: "Sara", no3d: true });
+    await o.check("#quick"); await enter(o, 3);
+    await c.waitForTimeout(1000);
+    let l = await lobbyCards(c);
+    expect(l.length === 5 && l[3].title === "Stretching" && l[3].pill === "In attesa", "prima della partenza: " + showCards(l));
+    await c.waitForTimeout(22000);
+    expect(await vis(o, "#stageLive"), "dopo 20 s il corso non è partito");
+    l = await lobbyCards(c);
+    expect(l.length === 6 && l[3].twin && l[3].title === "Stretching 1" && l[3].count === "1 persona si sta allenando", "gemella: " + showCards(l));
+    expect(!l[4].twin && l[4].title === "Stretching 2" && l[4].pill === "Libera" && !l[4].dis, "principale: " + showCards([l[4]]));
+    expect(l.slice(0, 3).every((x) => !x.twin), "gemelle in altre sale: " + showCards(l));
+  });
+
+  await test("T53", "Sale gemelle: telefono 360 px, la lobby con una scheda gemella non esce dallo schermo", async () => {
+    const a = await newPerson(browser, { uid: "u_a", name: "Elisa", no3d: true });
+    const c = await newPerson(browser, { uid: "u_c", name: "Sara", no3d: true, viewport: { width: 360, height: 740 } });
+    await enter(a, 0); await a.click("#startNow"); await c.waitForTimeout(2500);
+    expect((await c.locator("#grid .card.twin").count()) === 1, "la gemella non compare");
+    expect((await overX(c)) <= 0, "la lobby esce dallo schermo di " + (await overX(c)) + "px: " + (await whoOver(c)));
+    await c.screenshot({ path: path.join(__dirname, "shot-phone-twins.png") });
   });
 
   await browser.close();
