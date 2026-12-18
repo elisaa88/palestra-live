@@ -1423,7 +1423,15 @@
   }
 
   /* ---------- videochiamata dentro la pagina (WebRTC tra i presenti, segnali nel database) ---------- */
-  var RTC_CFG = { iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }] };
+  // STUN per il collegamento diretto; TURN (Metered) come "ponte" quando la rete blocca il collegamento diretto
+  var TURN_USER = "34ae54bd3c74abbe1f045e2b", TURN_PASS = "JI1ThlMPS7kNMUca";
+  var RTC_CFG = { iceServers: [
+    { urls: ["stun:stun.l.google.com:19302", "stun:stun.relay.metered.ca:80"] },
+    { urls: "turn:global.relay.metered.ca:80", username: TURN_USER, credential: TURN_PASS },
+    { urls: "turn:global.relay.metered.ca:80?transport=tcp", username: TURN_USER, credential: TURN_PASS },
+    { urls: "turn:global.relay.metered.ca:443", username: TURN_USER, credential: TURN_PASS },
+    { urls: "turns:global.relay.metered.ca:443?transport=tcp", username: TURN_USER, credential: TURN_PASS }
+  ] };
   var vid = { stream: null, on: false, mic: true, peers: map(), sigs: map(), busy: false };
   function sigId(cycle, a, b) { return cycle + "-" + a + "-" + b; }
   function vidMsg(t) { $("#vidMsg").textContent = t; }
@@ -1480,7 +1488,7 @@
   function waitIce(pc) {
     return new Promise(function (res) {
       if (pc.iceGatheringState === "complete") return res();
-      var t = setTimeout(res, 2500);
+      var t = setTimeout(res, 4000); // il ponte TURN può impiegare qualche secondo in più
       pc.addEventListener("icegatheringstatechange", function () { if (pc.iceGatheringState === "complete") { clearTimeout(t); res(); } });
     });
   }
