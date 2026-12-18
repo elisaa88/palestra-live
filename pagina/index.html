@@ -250,7 +250,7 @@
       <img id="myPhoto" class="avatar" alt="La tua foto profilo" hidden>
       <div class="me-col">
         <label class="who">Il tuo nome
-          <input id="name" maxlength="14" autocomplete="off" placeholder="Come ti chiami?">
+          <input id="name" maxlength="24" autocomplete="off" placeholder="Come ti chiami?">
         </label>
         <div class="photo-row">
           <button class="linkbtn" id="snapPhoto" type="button" hidden>Scatta una foto</button>
@@ -698,7 +698,7 @@
     if (!MEMBER_RE.test(id) || !d || typeof d !== "object") return null;
     var now = Date.now(), seen = num(d.seen);
     if (seen > now + 600000) seen = 0;                // orario nel futuro: posto non valido
-    return { id: id, name: str(d.name, 14), joinedAt: num(d.joinedAt), seen: seen,
+    return { id: id, name: str(d.name, 24), joinedAt: num(d.joinedAt), seen: seen,
       cycle: typeof d.cycle === "string" && CYCLE_RE.test(d.cycle) ? d.cycle : null,
       photo: typeof d.photo === "string" && ID_RE.test(d.photo) ? d.photo : null,
       cam: d.cam === true, bot: d.bot === true && id.indexOf("bot-") === 0 };
@@ -737,7 +737,7 @@
     if (!msgs.length) { list.appendChild(el("p", "chat-empty", "Nessun messaggio. Saluta la sala!")); return; }
     msgs.forEach(function (m) {
       var mine = m.uid === uid, box = el("div", "msg" + (mine ? " mine" : "")), head = el("div", "msg-head");
-      head.appendChild(el("b", null, mine ? "Tu" : (String(m.name || "").slice(0, 14) || "Qualcuno")));
+      head.appendChild(el("b", null, mine ? "Tu" : (String(m.name || "").slice(0, 24) || "Qualcuno")));
       head.appendChild(el("span", null, hhmm(m.at)));
       box.appendChild(head);
       box.appendChild(el("div", "msg-text", m.text.slice(0, 200)));
@@ -913,7 +913,7 @@
   }
 
   function getName() {
-    var v = $("#name").value.replace(/\s+/g, " ").trim().slice(0, 14);
+    var v = $("#name").value.replace(/\s+/g, " ").trim().slice(0, 24);
     return v;
   }
   try { var saved = localStorage.getItem("pl-name"); if (saved) $("#name").value = saved; } catch (e) {}
@@ -1153,7 +1153,7 @@
       s.seat.classList.toggle("me", !!m && m.id === uid);
       setTile(s, m);
       attachVideo(s, m);
-      s.nm.textContent = m ? (m.id === uid ? m.name + " (tu)" : m.name) : "";
+      s.nm.textContent = m ? (m.id === uid ? m.name + " (tu)" : m.name) : ""; s.nm.title = s.nm.textContent;
     }
     $("#wCount").textContent = d.n + " di " + capOf(id) + " posti occupati";
     rtcSync(d.active);
@@ -1453,23 +1453,93 @@
     if (!voice.on || !window.speechSynthesis || document.hidden) return;
     try {
       speechSynthesis.cancel();
+      try { speechSynthesis.resume(); } catch (e2) {}   // alcuni telefoni la lasciano "in pausa" (es. dopo aver acceso la telecamera)
       var u = new SpeechSynthesisUtterance(text);
       u.lang = "it-IT"; u.rate = 1; var v = itVoice(); if (v) u.voice = v;
       speechSynthesis.speak(u);
     } catch (e) {}
   }
-  // da chiamare a ogni aggiornamento durante il corso: parla all'inizio di ogni esercizio e a metà per cambiare lato
+  /* ---------- coach che parla durante tutto l'esercizio ---------- */
+  // tipo di esercizio: decide il ritmo e le frasi del coach
+  var KIND = {
+    respiro: "fiato", riposo: "fiato", bambino: "fiato", gatto: "fiato", hundred: "fiato",
+    marcia: "cardio", corsa: "cardio", jack: "cardio", climber: "cardio", burpee: "cardio",
+    squat: "forza", affondi: "forza", affondi_lat: "forza", piegamenti: "forza", plank: "forza", plank_braccia: "forza",
+    ponte: "forza", superman: "forza", crunch: "forza", deadbug: "forza", slstretch: "forza", rollup: "forza", laterale: "forza",
+    montagna: "yoga", saluto: "yoga", piegamento: "yoga", cobra: "yoga", cane: "yoga", guerriero: "yoga", triangolo: "yoga", albero: "yoga", torsione_terra: "yoga",
+    braccia: "sciolto", anche: "sciolto", torsione: "sciolto",
+    recupero: "recupero"
+  };
+  var LINES = {
+    fiato: ["Inspira dal naso…", "Ed espira piano dalla bocca…"],
+    cardio: ["Dai, non mollare!", "Ottimo ritmo, continua così!", "Respira, non trattenere il fiato!", "Spingi, ce la fai!", "Bravissima, sei fortissima!", "Tieni il ritmo, ci sei quasi!", "Braccia attive, aiutati con le braccia!", "Sorridi, stai andando alla grande!"],
+    forza: ["Espira nello sforzo, inspira quando torni.", "Addominali attivi, schiena protetta.", "Bravissima, movimento controllato!", "Qualità prima della velocità.", "Ancora un po', senti i muscoli che lavorano!", "Non mollare adesso, sei forte!", "Respira, non trattenere il fiato.", "Ottimo lavoro, continua così!"],
+    yoga: ["Inspira… e allunga.", "Espira… e scendi un po' di più nella posizione.", "Respira dentro la posizione.", "Rilassa il viso e le spalle.", "Senti i piedi ben radicati a terra.", "Bravissima, resta qui e respira."],
+    stretch: ["Respira e lascia andare.", "Nessun dolore, solo una leggera tensione.", "Rilassa le spalle, lontane dalle orecchie.", "Ad ogni espirazione allunga un pochino di più.", "Bravissima, il corpo ti ringrazia."],
+    sciolto: ["Movimenti ampi e morbidi.", "Sciogli bene le articolazioni.", "Respira con calma, ci stiamo scaldando.", "Bravissima, così il corpo si prepara."],
+    recupero: ["Respira profondamente, recupera il fiato.", "Bevi un sorso d'acqua se ti serve.", "Bravissima, stai andando benissimo!", "Scrolla le gambe e le braccia."]
+  };
+  // consigli in più per gli esercizi più tecnici
+  var TIPS = {
+    squat: ["Spingi il bacino indietro come per sederti.", "Ginocchia in linea con le punte dei piedi.", "Spingi sui talloni per risalire!"],
+    affondi: ["Busto dritto, sguardo avanti.", "Spingi sul tallone davanti per tornare su."],
+    piegamenti: ["Gomiti a 45 gradi, non troppo aperti.", "Corpo dritto come una tavola."],
+    plank: ["Non far cadere il bacino!", "Spingi gli avambracci nel tappetino.", "Respira, tieni duro, sei fortissima!"],
+    plank_braccia: ["Spalle sopra le mani.", "Bacino in linea, addominali stretti!"],
+    jack: ["Atterra morbido sulle punte!", "Braccia ben alte sopra la testa!"],
+    climber: ["Ginocchia al petto, veloce!", "Bacino basso, spalle ferme!"],
+    burpee: ["Vai al tuo ritmo, ma non fermarti!", "Esplodi verso l'alto!"],
+    ponte: ["Stringi i glutei in alto!", "Scendi vertebra dopo vertebra."],
+    crunch: ["Espira mentre sali.", "Mento lontano dal petto."],
+    cane: ["Spingi il bacino verso il cielo.", "Talloni che cercano il pavimento."],
+    albero: ["Fissa un punto davanti a te.", "Allunga la testa verso l'alto."],
+    guerriero: ["Ginocchio sopra la caviglia.", "Braccia lunghe, come se ti tirassero dalle mani."]
+  };
+  function coachKind(step) {
+    if (KIND[step.a]) return KIND[step.a];
+    return /stretch|allung|rilass|defatic/i.test(step.b) ? "stretch" : "stretch";
+  }
+  // da chiamare a ogni aggiornamento durante il corso: presenta l'esercizio, poi guida e motiva fino alla fine
   function coachVoice(id, st, step, nx) {
     if (!joined) return;
-    var half = step.f && (step.s * 1000 - st.left) > step.s * 500;
-    var key = joined.cycle + ":" + st.i + (half ? ":h" : "");
-    if (voice.said === key) return;
-    var first = voice.said == null;
-    voice.said = key;
-    if (first && step.s * 1000 - st.left > 4000) return; // entrato a esercizio già iniziato: aspetto il prossimo
-    if (half) { say("Cambia lato."); return; }
-    say(step.n + ". " + step.c + (nx && step.a === "recupero" ? " Poi: " + nx.n + "." : ""));
+    var dur = step.s * 1000, el = dur - st.left, base = joined.cycle + ":" + st.i;
+    var half = step.f && el > dur / 2;
+    var key = base + (half ? ":h" : "");
+    if (voice.said !== key) {
+      var first = voice.said == null;
+      voice.said = key; voice.slot = null;
+      if (first && el > 4000) return; // entrato a esercizio già iniziato: aspetto il prossimo
+      if (half) { voice.halfAt = el; say("Cambia lato."); return; }
+      var intro = step.n + ". " + step.c + (nx && step.a === "recupero" ? " Poi: " + nx.n + "." : "");
+      voice.introEnd = Math.min(12000, Math.max(6000, intro.length * 65));
+      voice.halfAt = null;
+      say(intro);
+      return;
+    }
+    var kind = coachKind(step), left = st.left;
+    // conto alla rovescia negli esercizi intensi
+    if ((kind === "cardio" || kind === "forza") && step.s >= 25) {
+      if (left <= 10500 && left > 8500) return sayOnce(base + ":10", "Ultimi dieci secondi, dai tutto!");
+      if (left <= 3600 && left > 2500) return sayOnce(base + ":3", "Tre, due, uno… bravissima!");
+      if (left <= 10500) return;
+    }
+    var start = voice.introEnd || 8000;
+    if (el < start || left < 4000) return;
+    if (voice.halfAt != null && el - voice.halfAt < 3000) return;   // lascio finire "Cambia lato"
+    if (step.f && Math.abs(el - dur / 2) < 3500 && !half) return;   // non parlo sopra il cambio lato
+    var every = kind === "fiato" ? 5000 : kind === "yoga" || kind === "stretch" ? 9000 : 8000;
+    var k = Math.floor((el - start) / every);
+    var slot = base + ":s" + k;
+    if (voice.slot === slot) return;
+    voice.slot = slot;
+    var list = LINES[kind] || LINES.stretch, tips = TIPS[step.a] || [];
+    var text;
+    if (kind === "fiato") text = (k % 6 === 5) ? "Bravissima, lascia andare tutte le tensioni." : list[k % 2];
+    else if (tips.length && k % 2 === 0) text = tips[(k / 2) % tips.length];
+    else text = list[(k + st.i) % list.length];
+    say(text);
   }
+  function sayOnce(key, text) { if (voice.slot === key) return; voice.slot = key; say(text); }
 
   /* ---------- videochiamata dentro la pagina (WebRTC tra i presenti, segnali nel database) ---------- */
   // STUN per il collegamento diretto; TURN (Metered) come "ponte" quando la rete blocca il collegamento diretto
@@ -1823,7 +1893,7 @@
         canWrite = await user.can("data.write");
         userApi = user;
         viewer = await user.me();
-        if (!getName() && viewer && viewer.name) { $("#name").value = viewer.name.slice(0, 14); }
+        if (!getName() && viewer && viewer.name) { $("#name").value = viewer.name.slice(0, 24); }
       }
     } catch (e) {
       clearTimeout(loadTimer);

@@ -34,7 +34,7 @@ service cloud.firestore {
         allow read: if signedIn();
         allow create, update: if signedIn() && knownRoom(room)
           && (member == request.auth.uid || (member.matches('bot-.*') && isOwner()))
-          && request.resource.data.name is string && request.resource.data.name.size() <= 14
+          && request.resource.data.name is string && request.resource.data.name.size() <= 24
           && okCycle(request.resource.data.cycle)
           && request.resource.data.seen is number && request.resource.data.seen <= request.time.toMillis() + 600000
           && (!('bot' in request.resource.data) || member.matches('bot-.*'));
@@ -69,7 +69,7 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200
-          && request.resource.data.name is string && request.resource.data.name.size() <= 14;
+          && request.resource.data.name is string && request.resource.data.name.size() <= 24;
         allow update: if false;
         allow delete: if signedIn();
       }

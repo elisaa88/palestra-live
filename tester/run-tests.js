@@ -165,7 +165,7 @@ const liveVideos = (p) => p.evaluate(() => [...document.querySelectorAll("#seats
   await test("T02", "Nome e foto presi dall'account", async () => {
     const p = await newPerson(browser, { uid: "u_a", name: "Elisa Rossi Bianchi Verdi" });
     const v = await p.inputValue("#name");
-    expect(v === "Elisa Rossi Bi", "nome atteso troncato a 14, trovato '" + v + "'");
+    expect(v === "Elisa Rossi Bianchi Verd", "nome atteso troncato a 24, trovato '" + v + "'");
     expect(await vis(p, "#myPhoto"), "la foto in alto non si vede");
     expect((await p.getAttribute("#myPhoto", "src")).startsWith("data:image/svg"), "la foto non è quella dell'account");
   });
