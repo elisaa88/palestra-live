@@ -36,8 +36,9 @@ function sendSnap(snap) {
   for (const p of pages) if (!p.isClosed()) p.evaluate((s) => window.__onStore && window.__onStore(JSON.parse(s)), snap).catch(() => {});
 }
 
-const MOCK = ({ uid, name, owner, canWrite, assets, avatar }) => {
-  let st = {};
+const MOCK = ({ uid, name, owner, canWrite, assets, avatar, initial }) => {
+  // initial (opzione seedStore, T72): il database finto parte già pieno, come quello vero che non manda mai una prima risposta vuota
+  let st = initial ? JSON.parse(initial) : {};
   const docL = [], colL = [];
   const fire = () => {
     docL.forEach(([p, fn]) => fn({ exists: p in st, data: () => (st[p] ? JSON.parse(JSON.stringify(st[p])) : undefined) }));
@@ -98,7 +99,7 @@ async function newPerson(browser, opts) {
     broadcast();
     return null;
   });
-  const cfg = { uid: opts.uid, name: opts.name || "", owner: !!opts.owner, canWrite: opts.canWrite ?? true, assets: opts.assets ?? true, avatar: opts.avatar };
+  const cfg = { uid: opts.uid, name: opts.name || "", owner: !!opts.owner, canWrite: opts.canWrite ?? true, assets: opts.assets ?? true, avatar: opts.avatar, initial: opts.seedStore ? JSON.stringify(store) : null };
   await ctx.addInitScript(MOCK, cfg);
   // consenso (età, avviso medico, privacy) già dato e invito alla sala Personal trainer, salvo prove che li vogliono controllare
   await ctx.addInitScript((o) => {
@@ -1168,6 +1169,236 @@ const liveVideos = (p) => p.evaluate(() => [...document.querySelectorAll("#seats
     // la pagina continua a funzionare
     await enter(a, 0);
     expect(await vis(a, "#room"), "dopo gli errori non si entra più");
+  });
+
+  // ---------- Consenso, privacy, cancellazione dati, inviti Personal trainer (T65+) ----------
+  const ls = (p, k) => p.evaluate((k) => localStorage.getItem(k), k);
+
+  await test("T65", "Consenso 'Prima di entrare': compare cliccando Entra, 'Accetto' spento finché non ci sono le 3 spunte, Annulla non entra", async () => {
+    const p = await newPerson(browser, { uid: "u_a", name: "Elisa", noConsent: true, no3d: true });
+    expect((await ls(p, "pl-consent")) === null, "il consenso risulta già dato");
+    expect(await p.locator("#consent").isHidden(), "il consenso è aperto prima di cliccare Entra");
+    await enter(p, 0);
+    expect(await vis(p, "#consent"), "cliccando Entra non compare 'Prima di entrare'");
+    expect(await p.locator("#room").isHidden(), "è entrata senza consenso");
+    expect(await p.locator("#consentYes").isDisabled(), "'Accetto ed entro' è attivo senza spunte");
+    await p.check("#ckAge"); await p.check("#ckMed");
+    expect(await p.locator("#consentYes").isDisabled(), "'Accetto ed entro' è attivo con 2 spunte su 3");
+    await p.uncheck("#ckAge"); await p.check("#ckPriv");
+    expect(await p.locator("#consentYes").isDisabled(), "'Accetto ed entro' è attivo senza la spunta dell'età");
+    await p.click("#consentNo"); await p.waitForTimeout(300);
+    expect(await p.locator("#consent").isHidden(), "Annulla non chiude la finestra");
+    expect(await p.locator("#room").isHidden(), "con Annulla è entrata lo stesso");
+    expect((await ls(p, "pl-consent")) === null, "con Annulla il consenso è stato salvato");
+    expect(!Object.keys(store).some((k) => k.startsWith("rooms/yoga/members/")), "con Annulla ha preso un posto");
+    // riaprendo, le spunte ripartono vuote
+    await enter(p, 0);
+    expect(await vis(p, "#consent"), "la seconda volta il consenso non compare");
+    expect(!(await p.isChecked("#ckMed")) && !(await p.isChecked("#ckPriv")) && (await p.locator("#consentYes").isDisabled()), "le spunte di prima sono rimaste");
+  });
+
+  await test("T66", "Consenso: con le 3 spunte si entra nella sala, viene salvato (pl-consent=v1) e dopo il ricaricamento non viene richiesto", async () => {
+    const p = await newPerson(browser, { uid: "u_a", name: "Elisa", noConsent: true, no3d: true });
+    await enter(p, 1);
+    await p.check("#ckAge"); await p.check("#ckMed"); await p.check("#ckPriv");
+    expect(!(await p.locator("#consentYes").isDisabled()), "'Accetto ed entro' resta spento con tutte le spunte");
+    await p.click("#consentYes"); await p.waitForTimeout(800);
+    expect(await p.locator("#consent").isHidden(), "la finestra resta aperta");
+    expect(await vis(p, "#room"), "non entra nella sala");
+    expect(store["rooms/hiit/members/u_a"], "non ha preso il posto nella sala scelta (HIIT)");
+    expect((await ls(p, "pl-consent")) === "v1", "consenso salvato: " + (await ls(p, "pl-consent")));
+    await p.click("#leave2"); await p.waitForTimeout(500);
+    await p.reload(); await p.evaluate((s) => window.__onStore(JSON.parse(s)), JSON.stringify(store)); await p.waitForTimeout(800);
+    await enter(p, 0);
+    expect(await p.locator("#consent").isHidden(), "dopo il ricaricamento il consenso viene richiesto di nuovo");
+    expect(await vis(p, "#room"), "dopo il ricaricamento non entra");
+  });
+
+  await test("T67", "Privacy: il link in fondo alla lobby apre la finestra con i testi giusti; Chiudi ed Esc la chiudono; si apre anche dal consenso", async () => {
+    const p = await newPerson(browser, { uid: "u_a", name: "Elisa", noConsent: true, no3d: true });
+    expect(await p.locator("#privacy").isHidden(), "la privacy è aperta da sola");
+    await p.click("#openPrivacy"); await p.waitForTimeout(200);
+    expect(await vis(p, "#privacy"), "il link non apre la privacy");
+    const tt = await p.locator("#privacyTitle").textContent(); // il testo è mostrato in maiuscolo dallo stile: si controlla il testo vero
+    expect(tt.trim() === "Privacy", "titolo: " + tt);
+    const t = (await p.locator("#privacy").textContent()).replace(/\s+/g, " ").toLowerCase(); // senza badare a maiuscole ("Non vengono registrati")
+    for (const s of ["18 anni", "Avviso medico", "non vengono registrati"]) expect(t.includes(s.toLowerCase()), "nella privacy manca '" + s + "'");
+    await p.click("#privacyClose"); await p.waitForTimeout(200);
+    expect(await p.locator("#privacy").isHidden(), "Chiudi non chiude");
+    await p.click("#openPrivacy"); await p.waitForTimeout(200);
+    await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+    expect(await p.locator("#privacy").isHidden(), "Esc non chiude la privacy");
+    // dal consenso: la privacy si apre sopra, Esc chiude solo la privacy e il consenso resta
+    await enter(p, 0);
+    await p.click("#consentPrivacy"); await p.waitForTimeout(200);
+    expect(await vis(p, "#privacy") && await vis(p, "#consent"), "dal consenso la privacy non si apre (o il consenso si chiude)");
+    expect(!(await p.isChecked("#ckPriv")), "cliccando 'privacy' si è spuntata la casella");
+    const onTop = await p.evaluate(() => { const r = document.querySelector("#privacyClose").getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && !!e.closest("#privacy"); });
+    expect(onTop, "la privacy non sta sopra il consenso (il pulsante Chiudi è coperto)");
+    await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+    expect(await p.locator("#privacy").isHidden() && await vis(p, "#consent"), "Esc dalla privacy: privacy " + (await vis(p, "#privacy")) + ", consenso " + (await vis(p, "#consent")));
+    await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+    expect(await p.locator("#consent").isHidden() && await p.locator("#room").isHidden(), "il secondo Esc non chiude il consenso (o entra)");
+    expect(p.errors.length === 0, "errori: " + p.errors.join(" | "));
+  });
+
+  // prepara i dati di Elisa (u_a) e di Marco (u_b) nel database finto
+  function seedForget() {
+    const now = Date.now();
+    store["rooms/yoga/members/u_a"] = { name: "Elisa", joinedAt: now, seen: now, cycle: "cycfor01", photo: null };
+    store["rooms/hiit/members/u_a"] = { name: "Elisa", joinedAt: now, seen: now, cycle: "cycfor02", photo: null };
+    store["rooms/yoga/members/u_b"] = { name: "Marco", joinedAt: now, seen: now, cycle: "cycfor01", photo: null };
+    store["rooms/yoga/chat/m1"] = { uid: "u_a", name: "Elisa", text: "ciao", at: now, cycle: "cycfor01" };
+    store["rooms/pilates/chat/m2"] = { uid: "u_a", name: "Elisa", text: "eccomi", at: now, cycle: "cycfor03" };
+    store["rooms/yoga/chat/m3"] = { uid: "u_b", name: "Marco", text: "ciao Elisa", at: now, cycle: "cycfor01" };
+    store["rooms/yoga/sig/s1"] = { cycle: "cycfor01", a: "u_a", b: "u_b", v: 1, offer: "x", answer: null, av: null };
+    store["rooms/personal/sig/s2"] = { cycle: "cycfor04", a: "u_c", b: "u_a", v: 1, offer: "x", answer: null, av: null };
+    store["rooms/yoga/sig/s3"] = { cycle: "cycfor01", a: "u_b", b: "u_c", v: 1, offer: "x", answer: null, av: null };
+    store["people/u_a"] = { photo: "upuax100000000000000000000000000" };
+    store["people/u_b"] = { photo: "upubx100000000000000000000000000" };
+    store["passes/u_a"] = { code: "provainvito1234" };
+    store["passes/u_b"] = { code: "provainvito1234" };
+    store["accounts/u_a"] = { avatar: "", name: "" };
+    store["accounts/u_b"] = { avatar: "", name: "" };
+  }
+
+  await test("T68", "Cancella i miei dati: confermando, spariscono posti, messaggi, segnali video, people/passes/accounts e i dati salvati nel browser; quelli di Marco restano", async () => {
+    seedForget();
+    // senza consenso/invito automatici: dopo la cancellazione la pagina si ricarica e non devono essere rimessi dalla prova
+    const p = await newPerson(browser, { uid: "u_a", name: "Elisa", noConsent: true, noInvite: true, no3d: true });
+    await p.evaluate(() => { localStorage.setItem("pl-consent", "v1"); localStorage.setItem("pl-invite", "provainvito1234"); localStorage.setItem("pl-name", "Elisa"); localStorage.setItem("pl-voice", "off"); });
+    const dialogs = [];
+    p.on("dialog", (d) => { dialogs.push(d.type() + ": " + d.message()); d.accept().catch(() => {}); });
+    await p.click("#forgetMe");
+    await p.waitForTimeout(3000);
+    expect(dialogs.some((d) => d.startsWith("confirm")), "nessuna richiesta di conferma: " + dialogs.join(" | "));
+    expect(dialogs.some((d) => d.startsWith("alert") && /cancellati/.test(d)), "nessun messaggio 'Fatto': " + dialogs.join(" | "));
+    const left = Object.keys(store).filter((k) => /\/u_a$/.test(k) || (store[k] && (store[k].uid === "u_a" || store[k].a === "u_a" || store[k].b === "u_a")));
+    expect(left.length === 0, "dati di Elisa rimasti: " + left.join(", "));
+    for (const k of ["rooms/yoga/members/u_b", "rooms/yoga/chat/m3", "rooms/yoga/sig/s3", "people/u_b", "passes/u_b", "accounts/u_b"])
+      expect(k in store, "cancellato per sbaglio un dato di altri: " + k);
+    for (const k of ["pl-name", "pl-voice", "pl-invite", "pl-consent"]) expect((await ls(p, k)) === null, "nel browser resta " + k + " = " + (await ls(p, k)));
+    const del = await p.evaluate(() => window.__deleted || []).catch(() => []);
+    // dopo il ricaricamento window.__deleted si azzera: la foto viene controllata solo se la pagina non si è ancora ricaricata
+    expect(!del.length || del.includes("upuax100000000000000000000000000"), "foto cancellata sbagliata: " + del.join(","));
+  });
+
+  await test("T69", "Cancella i miei dati: se annullo la conferma non viene cancellato niente", async () => {
+    seedForget();
+    const before = JSON.stringify(store);
+    const p = await newPerson(browser, { uid: "u_a", name: "Elisa", no3d: true });
+    await p.evaluate(() => { localStorage.setItem("pl-name", "Elisa"); });
+    const dialogs = [];
+    p.on("dialog", (d) => { dialogs.push(d.type()); d.dismiss().catch(() => {}); });
+    await p.click("#forgetMe"); await p.waitForTimeout(1500);
+    expect(dialogs.join(",") === "confirm", "finestre: " + dialogs.join(","));
+    const now = JSON.parse(JSON.stringify(store)), was = JSON.parse(before);
+    const gone = Object.keys(was).filter((k) => !(k in now));
+    expect(gone.length === 0, "cancellati lo stesso: " + gone.join(", "));
+    for (const k of ["pl-name", "pl-consent", "pl-invite"]) expect((await ls(p, k)) !== null, "tolto dal browser: " + k);
+    expect(!(await p.locator("#forgetMe").isDisabled()), "il pulsante resta spento dopo Annulla");
+  });
+
+  await test("T70", "Personal trainer su invito: senza invito 'Solo su invito' spento; con invito passes/<uid> e si entra; la proprietaria entra sempre", async () => {
+    const g = await newPerson(browser, { uid: "u_g", name: "Gina", noInvite: true, no3d: true });
+    let l = await lobbyCards(g);
+    expect(l[4].title === "Personal trainer" && l[4].btn === "Solo su invito" && l[4].dis, "senza invito: " + showCards([l[4]]));
+    expect(!("passes/u_g" in store), "passes scritto senza invito");
+    await g.locator("#grid .card:not(.twin) .btn").nth(4).click({ force: true }).catch(() => {}); await g.waitForTimeout(400);
+    expect(await g.locator("#room").isHidden(), "senza invito è entrata");
+    const b = await newPerson(browser, { uid: "u_b", name: "Marco", no3d: true });
+    await b.waitForTimeout(500);
+    expect(store["passes/u_b"] && store["passes/u_b"].code === "provainvito1234", "passes/u_b: " + JSON.stringify(store["passes/u_b"]));
+    l = await lobbyCards(b);
+    expect(l[4].btn === "Entra" && !l[4].dis, "con invito: " + showCards([l[4]]));
+    await enter(b, 4);
+    expect(await vis(b, "#room") && store["rooms/personal/members/u_b"], "con invito non entra");
+    const o = await newPerson(browser, { uid: "u_o", name: "Trainer", owner: true, noInvite: true, no3d: true });
+    l = await lobbyCards(o);
+    expect(!l[4].dis && l[4].btn !== "Solo su invito", "proprietaria: " + showCards([l[4]]));
+    expect(!("passes/u_o" in store), "per la proprietaria viene scritto un passes");
+    await enter(o, 4);
+    expect(await vis(o, "#room"), "la proprietaria non entra");
+    // la persona senza invito vede la sala occupata ma ancora 'Solo su invito'
+    await g.waitForTimeout(500);
+    l = await lobbyCards(g);
+    expect(l[4].dis && l[4].btn === "Solo su invito", "senza invito, con la sala occupata: " + showCards([l[4]]));
+  });
+
+  await test("T71", "Link d'invito: aprendo la pagina con #invito=<codice> il codice si salva, l'indirizzo si pulisce e si entra in Personal trainer", async () => {
+    const p = await newPerson(browser, { uid: "u_g", name: "Gina", noInvite: true, no3d: true });
+    expect((await ls(p, "pl-invite")) === null, "invito già presente");
+    // cambiare solo il pezzo dopo # non ricarica la pagina: si imposta e poi si ricarica, come aprire il link
+    await p.evaluate(() => { location.hash = "invito=abcdefghijkl12"; }); await p.reload();
+    await p.evaluate((s) => window.__onStore(JSON.parse(s)), JSON.stringify(store)); await p.waitForTimeout(800);
+    expect((await ls(p, "pl-invite")) === "abcdefghijkl12", "pl-invite: " + (await ls(p, "pl-invite")));
+    expect(!p.url().includes("invito"), "l'indirizzo contiene ancora l'invito: " + p.url());
+    expect(store["passes/u_g"] && store["passes/u_g"].code === "abcdefghijkl12", "passes/u_g: " + JSON.stringify(store["passes/u_g"]));
+    const l = await lobbyCards(p);
+    expect(l[4].btn === "Entra" && !l[4].dis, "dopo il link: " + showCards([l[4]]));
+    // un codice non valido (troppo corto) non viene salvato
+    const q = await newPerson(browser, { uid: "u_h", name: "Ugo", noInvite: true, no3d: true });
+    await q.evaluate(() => { location.hash = "invito=corto"; }); await q.reload(); await q.waitForTimeout(500);
+    expect((await ls(q, "pl-invite")) === null, "codice non valido salvato: " + (await ls(q, "pl-invite")));
+  });
+
+  await test("T72", "Strumenti della proprietaria: link d'invito creato (invites/<codice>), mostrato e copiabile; 'Crea un link nuovo' cambia codice e cancella il vecchio", async () => {
+    const o = await newPerson(browser, { uid: "u_o", name: "Trainer", owner: true, no3d: true });
+    await o.waitForTimeout(3800); // la pagina aspetta 3 secondi prima di creare il primo invito
+    let inv = Object.keys(store).filter((k) => /^invites\/[^/]+$/.test(k));
+    expect(inv.length === 1, "documenti invites: " + inv.join(", "));
+    const c1 = inv[0].split("/")[1];
+    expect(/^[A-Za-z0-9]{12,40}$/.test(c1), "codice non valido: " + c1);
+    expect((await txt(o, "#inviteLink")).trim() === "https://elisaa88.github.io/palestra-live/#invito=" + c1, "link mostrato: " + (await txt(o, "#inviteLink")));
+    expect(!(await o.locator("#inviteCopy").isDisabled()), "'Copia il link' è spento");
+    // annullando la conferma non cambia niente
+    o.once("dialog", (d) => d.dismiss().catch(() => {}));
+    await o.click("#inviteNew"); await o.waitForTimeout(600);
+    inv = Object.keys(store).filter((k) => /^invites\/[^/]+$/.test(k));
+    expect(inv.length === 1 && inv[0] === "invites/" + c1, "dopo Annulla: " + inv.join(", "));
+    o.once("dialog", (d) => d.accept().catch(() => {}));
+    await o.click("#inviteNew"); await o.waitForTimeout(800);
+    inv = Object.keys(store).filter((k) => /^invites\/[^/]+$/.test(k));
+    expect(inv.length === 1 && inv[0] !== "invites/" + c1, "dopo 'Crea un link nuovo': " + inv.join(", "));
+    const c2 = inv[0].split("/")[1];
+    expect((await txt(o, "#inviteLink")).trim().endsWith("#invito=" + c2), "link mostrato: " + (await txt(o, "#inviteLink")));
+    // se il codice c'è già, riaprendo la pagina non ne viene creato un altro
+    // (nuova pagina con il database finto già pieno: altrimenti il finto manderebbe prima una risposta vuota)
+    await o.context().close(); const o2 = await newPerson(browser, { uid: "u_o", name: "Trainer", owner: true, no3d: true, seedStore: true }); await o2.waitForTimeout(800);
+    inv = Object.keys(store).filter((k) => /^invites\/[^/]+$/.test(k));
+    expect(inv.length === 1 && inv[0] === "invites/" + c2, "dopo il ricaricamento: " + inv.join(", "));
+    expect((await txt(o2, "#inviteLink")).trim().endsWith("#invito=" + c2), "link dopo il ricaricamento: " + (await txt(o2, "#inviteLink")));
+    // una persona normale non vede gli strumenti e non crea inviti
+    const g = await newPerson(browser, { uid: "u_g", name: "Gina", no3d: true });
+    expect(!(await vis(g, "#inviteLink")), "un'ospite vede il link d'invito");
+  });
+
+  await test("T73", "Barra in basso (#dock): nascosta nella lobby, visibile in sala, nascosta con 'Corso finito'", async () => {
+    const o = await newPerson(browser, { uid: "u_o", name: "Elisa", owner: true, clock: true, no3d: true });
+    expect(!(await vis(o, "#dock")), "la barra si vede nella lobby");
+    await enter(o, 3);
+    expect(await vis(o, "#dock"), "la barra non si vede in sala d'attesa");
+    await o.click("#fillBots"); await o.clock.runFor(4000);
+    expect(await vis(o, "#stageLive"), "il corso non è partito");
+    expect(await vis(o, "#dock"), "la barra non si vede durante il corso");
+    await o.clock.fastForward(40 * 60 * 1000); await o.clock.runFor(3000);
+    expect(await vis(o, "#stageDone"), "non compare 'Corso finito'");
+    expect(!(await vis(o, "#dock")), "la barra si vede con 'Corso finito'");
+    await o.click("#back"); await o.clock.runFor(500);
+    expect(!(await vis(o, "#dock")), "la barra si vede tornando alle sale");
+  });
+
+  await test("T74", "Telefono 360x740: il pulsante Silenzia sta dentro il riquadro del coach ed è alto almeno 40 px", async () => {
+    const p = await newPerson(browser, { uid: "u_a", name: "Elisa", no3d: true, viewport: { width: 360, height: 740 } });
+    await enter(p, 0);
+    expect(await vis(p, "#voiceBtn"), "il pulsante Silenzia non si vede");
+    const r = await p.evaluate(() => {
+      const b = document.querySelector("#voiceBtn"), c = document.querySelector("#coachBox");
+      const x = b.getBoundingClientRect(), y = c.getBoundingClientRect();
+      return { parent: !!b.closest("#coachBox"), h: x.height, inside: x.left >= y.left - 1 && x.right <= y.right + 1 && x.top >= y.top - 1 && x.bottom <= y.bottom + 1 };
+    });
+    expect(r.parent && r.inside, "il pulsante non sta dentro il riquadro del coach: " + JSON.stringify(r));
+    expect(r.h >= 40, "il pulsante è alto " + r.h + " px");
   });
 
   await browser.close();
