@@ -69,6 +69,8 @@
   /* Sale */
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
   .card { background: var(--room); color: var(--on-room); border-radius: var(--r); padding: 22px; display: flex; flex-direction: column; gap: 14px; min-width: 0; box-shadow: var(--shadow); position: relative; overflow: hidden; }
+  .card.twin { opacity: .78; }
+  .card.twin .btn:disabled { opacity: 1; }
   .card::before { content: ""; position: absolute; right: -40px; bottom: -60px; width: 180px; height: 180px; border-radius: 50%; background: rgba(255,255,255,.14); pointer-events: none; }
   .card > * { position: relative; }
   .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
@@ -872,7 +874,8 @@
       card.style.setProperty("--room", ROOM_COLORS[r.id]);
       var head = el("div", "card-head");
       var t = el("div");
-      t.appendChild(el("h2", null, r.name));
+      var h2 = el("h2", null, r.name);
+      t.appendChild(h2);
       t.appendChild(el("p", "coach", r.pt ? "Con il tuo personal trainer · massimo " + r.cap + " persone · " + r.note : "Coach " + r.coach + " (istruttore AI) · " + r.note));
       var pill = el("span", "pill", "Libera");
       head.appendChild(t); head.appendChild(pill);
@@ -885,7 +888,7 @@
       btn.addEventListener("click", function () { join(r.id); });
       card.appendChild(head); card.appendChild(spots); card.appendChild(status); card.appendChild(count); card.appendChild(btn);
       grid.appendChild(card);
-      cards[r.id] = { pill: pill, spots: sp, status: status, count: count, btn: btn };
+      cards[r.id] = { card: card, h2: h2, pill: pill, spots: sp, status: status, count: count, btn: btn, live: {} };
     });
   }
 
@@ -895,12 +898,49 @@
     if (big != null) { node.appendChild(document.createTextNode(" ")); node.appendChild(el("b", null, big)); }
   }
 
+  // Sale gemelle: per ogni corso che si sta già allenando compare una scheda a parte ("Yoga 1"),
+  // e la sala libera diventa "Yoga 2". Se nessun corso è partito, c'è solo "Yoga".
+  function updateTwins(r, now) {
+    var c = cards[r.id], seen = {}, list = [];
+    if (!r.pt) {
+      for (var k in lives[r.id]) {
+        var lv = lives[r.id][k];
+        if (lv && lv.liveAt && now < lv.liveEndsAt && membersOf(r.id, k, now).length > 0) list.push({ cycle: k, lv: lv });
+      }
+      list.sort(function (a, b) { return a.lv.liveAt - b.lv.liveAt; });
+    }
+    list.forEach(function (x, i) {
+      seen[x.cycle] = true;
+      var t = c.live[x.cycle];
+      if (!t) {
+        var card = el("article", "card twin");
+        card.style.setProperty("--room", ROOM_COLORS[r.id]);
+        var head = el("div", "card-head"), box = el("div");
+        var h2 = el("h2"); box.appendChild(h2);
+        box.appendChild(el("p", "coach", "Coach " + r.coach + " (istruttore AI) · " + r.note));
+        var pill = el("span", "pill live", "In allenamento");
+        head.appendChild(box); head.appendChild(pill);
+        var status = el("p", "status"), count = el("p", "count");
+        var btn = el("button", "btn", "Si sta allenando"); btn.type = "button"; btn.disabled = true;
+        card.appendChild(head); card.appendChild(status); card.appendChild(count); card.appendChild(btn);
+        t = c.live[x.cycle] = { card: card, h2: h2, status: status, count: count };
+      }
+      if (t.card.nextSibling !== c.card) c.card.parentNode.insertBefore(t.card, c.card);
+      t.h2.textContent = r.name + " " + (i + 1);
+      setStatus(t.status, "Il corso finisce tra", fmt(x.lv.liveEndsAt - now));
+      var n = membersOf(r.id, x.cycle, now).length;
+      t.count.textContent = n + (n === 1 ? " persona si sta allenando" : " persone si stanno allenando");
+    });
+    for (var k2 in c.live) if (!seen[k2]) { c.live[k2].card.remove(); delete c.live[k2]; }
+    c.h2.textContent = list.length ? r.name + " " + (list.length + 1) : r.name;
+  }
+
   function updateCard(r, now) {
+    updateTwins(r, now);
     var c = cards[r.id], d = derive(r.id, now);
     var cap = capOf(r.id);
     for (var i = 0; i < cap; i++) c.spots[i].classList.toggle("on", i < d.n);
-    var ln = liveNow(r.id, now);
-    c.count.textContent = d.n + " di " + cap + " posti occupati" + (ln.courses ? " · in corso adesso: " + ln.people + (ln.people === 1 ? " persona" : " persone") : "");
+    c.count.textContent = d.n + " di " + cap + " posti occupati";
     c.pill.className = "pill";
     var enter = true, label = "Entra";
     if (d.phase === "idle") {
