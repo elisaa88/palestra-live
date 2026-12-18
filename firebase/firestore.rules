@@ -14,6 +14,12 @@ service cloud.firestore {
     function nowMs() { return request.time.toMillis(); }
     // un orario "vicino ad adesso" (entro 10 minuti), per non accettare date inventate
     function nearNow(t) { return t is number && t > nowMs() - 600000 && t < nowMs() + 600000; }
+    // sala Personal trainer: entra la proprietaria, o chi ha un invito valido (passes/<uid> che punta a invites/<codice>)
+    function hasPass() {
+      return exists(/databases/$(database)/documents/passes/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/invites/$(get(/databases/$(database)/documents/passes/$(request.auth.uid)).data.code));
+    }
+    function ptOk(room) { return room != 'personal' || isOwner() || hasPass(); }
     function okRoomTimes(d) {
       return (!('endsAt' in d) || d.endsAt == null || d.endsAt <= nowMs() + 360000)
         && (!('liveEndsAt' in d) || d.liveEndsAt == null || d.liveEndsAt <= nowMs() + 2460000);
@@ -25,10 +31,26 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Inviti per la sala Personal trainer: li vede e li crea solo la proprietaria
+    match /invites/{code} {
+      allow read, delete: if isOwner();
+      allow create: if isOwner() && code.matches('[A-Za-z0-9]{12,40}') && request.resource.data.keys().hasOnly(['at']);
+      allow update: if false;
+    }
+
+    // Il "pass" di chi ha aperto un link d'invito: vale solo se il codice esiste davvero
+    match /passes/{uid} {
+      allow read, delete: if signedIn() && uid == request.auth.uid;
+      allow create, update: if signedIn() && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['code'])
+        && request.resource.data.code is string && request.resource.data.code.matches('[A-Za-z0-9]{12,40}')
+        && exists(/databases/$(database)/documents/invites/$(request.resource.data.code));
+    }
+
     // Stato delle sale (timer, fase del corso)
     match /rooms/{room} {
       allow read: if signedIn();
-      allow create, update: if signedIn() && knownRoom(room)
+      allow create, update: if signedIn() && knownRoom(room) && ptOk(room)
         && request.resource.data.keys().hasOnly(['phase', 'cycle', 'endsAt', 'waitMs', 'liveAt', 'liveEndsAt'])
         && request.resource.data.phase in ['idle', 'waiting', 'open', 'live']
         && okCycle(request.resource.data.cycle)
@@ -40,7 +62,7 @@ service cloud.firestore {
       // Chi è nella sala: ognuno scrive solo il proprio posto; gli ospiti finti solo la proprietaria
       match /members/{member} {
         allow read: if signedIn();
-        allow create, update: if signedIn() && knownRoom(room)
+        allow create, update: if signedIn() && knownRoom(room) && ptOk(room)
           && (member == request.auth.uid || (member.matches('bot-.*') && isOwner()))
           && request.resource.data.name is string && request.resource.data.name.size() <= 24
           && okCycle(request.resource.data.cycle)
@@ -78,7 +100,7 @@ service cloud.firestore {
       // Chat della sala: ognuno scrive solo a nome suo, massimo 200 caratteri
       match /chat/{msg} {
         allow read: if signedIn();
-        allow create: if signedIn() && knownRoom(room)
+        allow create: if signedIn() && knownRoom(room) && ptOk(room)
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200
@@ -94,7 +116,8 @@ service cloud.firestore {
     // Nome e foto dell'account Google (per mostrarli agli altri)
     match /accounts/{uid} {
       allow read: if signedIn();
-      allow write: if signedIn() && uid == request.auth.uid
+      allow delete: if signedIn() && uid == request.auth.uid;
+      allow create, update: if signedIn() && uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['avatar', 'name'])
         && request.resource.data.avatar is string && request.resource.data.avatar.size() <= 1000
         && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 40));
@@ -103,7 +126,8 @@ service cloud.firestore {
     // Quale foto ha scelto ognuno
     match /people/{uid} {
       allow read: if signedIn();
-      allow write: if signedIn() && uid == request.auth.uid
+      allow delete: if signedIn() && uid == request.auth.uid;
+      allow create, update: if signedIn() && uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['photo'])
         && (request.resource.data.photo == null || (request.resource.data.photo is string && request.resource.data.photo.size() <= 64));
     }

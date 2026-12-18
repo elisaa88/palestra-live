@@ -242,6 +242,19 @@
   .cam-view { position: relative; width: 100%; aspect-ratio: 1; background: #000; border-radius: 50%; overflow: hidden; }
   .cam-view video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
   .cam-msg { color: var(--muted); }
+  #privacy, #consent { z-index: 70; }
+  .legal { width: min(100%, 640px); max-height: calc(100dvh - 32px); overflow-y: auto; }
+  .legal h2 { font-family: var(--font-display); text-transform: uppercase; font-size: 1.7rem; line-height: 1; margin: 0; }
+  .legal h3 { font-size: 1rem; margin: 10px 0 0; }
+  .legal p, .legal li { font-size: .95rem; line-height: 1.45; margin: 0; }
+  .legal ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+  .legal .warn { background: #FFF4D6; border-radius: 12px; padding: 10px 12px; }
+  .legal .check { display: flex; gap: 10px; align-items: flex-start; font-size: .95rem; line-height: 1.4; }
+  .legal .check .linkbtn { display: inline; padding: 0; font-size: inherit; }
+  .legal .check input { width: 22px; height: 22px; flex: none; margin-top: 1px; }
+  .legal .row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; position: sticky; bottom: -18px; background: var(--surface); padding: 10px 0 0; }
+  .foot { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; padding: 8px 0 24px; color: var(--muted); font-size: .9rem; }
+  .invite-link { font-family: ui-monospace, monospace; font-size: .85rem; word-break: break-all; background: var(--mat); border-radius: 10px; padding: 8px 10px; }
   .cam-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
   #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 999px; max-width: min(92vw, 420px); font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; }
   #toast.show { opacity: 1; }
@@ -281,8 +294,66 @@
         <label><input type="checkbox" id="quick"> Timer veloce: 20 secondi invece di 5 minuti</label>
       </div>
       <p class="count">Se hai attivato il timer veloce, vale per la prossima sala che apri tu. Dentro la sala trovi i pulsanti per aggiungere ospiti finti.</p>
+      <p class="label">Link d'invito per la sala Personal trainer</p>
+      <p class="count">Nella sala Personal trainer entra solo chi apre questo link (e tu). Mandalo ai tuoi clienti, per esempio su WhatsApp.</p>
+      <p class="invite-link" id="inviteLink">Preparo il link…</p>
+      <div class="row">
+        <button class="btn" type="button" id="inviteCopy" disabled>Copia il link</button>
+        <button class="linkbtn" type="button" id="inviteNew">Crea un link nuovo (il vecchio smette di funzionare)</button>
+      </div>
     </div>
+    <footer class="foot">
+      <button class="linkbtn" type="button" id="openPrivacy">Privacy e avviso medico</button>
+      <button class="linkbtn" type="button" id="forgetMe">Cancella i miei dati</button>
+    </footer>
   </section>
+
+  <div id="privacy" class="cam" role="dialog" aria-modal="true" aria-labelledby="privacyTitle" hidden>
+    <div class="cam-box legal">
+      <h2 id="privacyTitle">Privacy</h2>
+      <p class="cam-msg">Informativa sul trattamento dei dati personali (art. 13 del Regolamento UE 2016/679, "GDPR"). Ultimo aggiornamento: dicembre 2026.</p>
+      <h3>Chi è il titolare</h3>
+      <p>Il titolare del trattamento è <strong id="pvOwner"></strong>. Per qualsiasi domanda sui tuoi dati puoi scrivere a <strong id="pvMail"></strong>.</p>
+      <h3>Quali dati usiamo e perché</h3>
+      <ul>
+        <li><strong>Accesso con Google</strong> (sul sito) o con l'account Claude (nella versione su Claude): un codice che ti identifica e la foto del tuo account. Servono per farti entrare e mostrarti agli altri nella sala.</li>
+        <li><strong>Il nome che scrivi</strong> e <strong>la foto</strong> che scegli, carichi o scatti: si vedono nei posti della sala.</li>
+        <li><strong>La tua presenza nelle sale</strong>: in quale sala sei e da quando, per far funzionare timer, posti e corsi.</li>
+        <li><strong>I messaggi della chat</strong>: li vede solo chi è nel tuo stesso gruppo.</li>
+        <li><strong>Video e audio</strong>: solo se accendi la telecamera. Vanno direttamente agli altri partecipanti della sala, oppure passano da un ponte (server "TURN") quando la rete lo richiede. <strong>Non vengono registrati né salvati.</strong></li>
+      </ul>
+      <p>La base giuridica è l'esecuzione del servizio che chiedi (art. 6.1.b GDPR) e, per foto e video, il tuo consenso, che dai accendendo la telecamera o caricando una foto e che puoi ritirare in ogni momento.</p>
+      <h3>Per quanto tempo</h3>
+      <ul>
+        <li>Posti nelle sale: si cancellano quando esci, o da soli dopo qualche minuto se chiudi la pagina.</li>
+        <li>Chat: si cancella alla fine del corso, e comunque dopo 2 ore al massimo.</li>
+        <li>Nome, foto e account: finché non premi "Cancella i miei dati".</li>
+      </ul>
+      <h3>A chi arrivano i dati</h3>
+      <p>Usiamo questi fornitori, che trattano i dati per nostro conto: Google (Firebase: accesso e database; Google Fonts: caratteri della pagina), GitHub (che ospita il sito), Metered (ponte per il video), Anthropic (solo nella versione su Claude). Se usi il link di riserva per la videochiamata, si apre il servizio Jitsi Meet, con le sue regole sulla privacy. Alcuni fornitori possono trattare dati fuori dall'Unione Europea, con le garanzie previste dal GDPR. I dati non vengono venduti né usati per pubblicità.</p>
+      <h3>I tuoi diritti</h3>
+      <p>Puoi chiedere di vedere, correggere o cancellare i tuoi dati, limitarne l'uso, opporti o riceverne una copia (artt. 15-22 GDPR). Il pulsante <strong>"Cancella i miei dati"</strong>, in fondo alla pagina, cancella subito i tuoi dati. Puoi anche fare reclamo al Garante per la protezione dei dati personali (garanteprivacy.it).</p>
+      <h3>Età minima</h3>
+      <p>Palestra Live è riservata a chi ha <strong>almeno 18 anni</strong>.</p>
+      <h3 id="medicalTitle">Avviso medico</h3>
+      <p class="warn">Palestra Live non sostituisce il parere di un medico. Prima di iniziare un'attività fisica, soprattutto se hai problemi di salute, sei in gravidanza o non ti alleni da tempo, chiedi al tuo medico. Ascolta il tuo corpo: se senti dolore, giramenti di testa o fiato corto, fermati subito. Ti alleni sotto la tua responsabilità; il coach dà indicazioni generali, non personalizzate.</p>
+      <div class="row"><button class="btn" type="button" id="privacyClose">Chiudi</button></div>
+    </div>
+  </div>
+
+  <div id="consent" class="cam" role="dialog" aria-modal="true" aria-labelledby="consentTitle" hidden>
+    <div class="cam-box legal">
+      <h2 id="consentTitle">Prima di entrare</h2>
+      <p class="warn">Palestra Live non sostituisce il parere di un medico. Prima di allenarti, soprattutto se hai problemi di salute, chiedi al tuo medico. Se senti dolore o stai male, fermati subito.</p>
+      <label class="check"><input type="checkbox" id="ckAge"><span>Ho almeno 18 anni.</span></label>
+      <label class="check"><input type="checkbox" id="ckMed"><span>Ho letto l'avviso medico e mi alleno sotto la mia responsabilità.</span></label>
+      <label class="check"><input type="checkbox" id="ckPriv"><span>Ho letto l'informativa sulla <button class="linkbtn" type="button" id="consentPrivacy">privacy</button>.</span></label>
+      <div class="row">
+        <button class="linkbtn" type="button" id="consentNo">Annulla</button>
+        <button class="btn" type="button" id="consentYes" disabled>Accetto ed entro</button>
+      </div>
+    </div>
+  </div>
 
   <section id="room" class="wrap" style="gap:20px" hidden>
     <div class="room-bar">
@@ -404,7 +475,11 @@
       var p = document.createElement("p"); p.className = "cam-msg"; p.textContent = "Per entrare nelle sale e allenarti con gli altri, accedi con il tuo account Google.";
       var b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = "Entra con Google";
       var msg = document.createElement("p"); msg.className = "cam-msg"; msg.setAttribute("role", "status");
-      box.append(h, p, b, msg); ov.appendChild(box); document.body.appendChild(ov);
+      var pv = document.createElement("p"); pv.className = "cam-msg"; pv.append("Riservato a chi ha almeno 18 anni. Entrando accetti l'");
+      var pl = document.createElement("button"); pl.className = "linkbtn"; pl.type = "button"; pl.textContent = "informativa sulla privacy";
+      pl.addEventListener("click", function () { if (window.__plOpenPrivacy) window.__plOpenPrivacy(); });
+      pv.append(pl, ".");
+      box.append(h, p, b, pv, msg); ov.appendChild(box); document.body.appendChild(ov);
       b.addEventListener("click", async function () {
         b.disabled = true; msg.textContent = "";
         var prov = new authM.GoogleAuthProvider();
@@ -446,6 +521,15 @@
       out.addEventListener("click", function () { authM.signOut(auth).then(function () { location.reload(); }); });
       row.appendChild(out);
     }
+
+    // "Cancella i miei dati": toglie anche l'utente da Firebase Authentication e fa uscire
+    window.__plForget = async function () {
+      var kept = false;
+      try { await fsM.deleteDoc(fsM.doc(fs, "accounts", u.uid)); } catch (e) {}
+      try { await authM.deleteUser(auth.currentUser); } catch (e) { kept = true; }
+      try { await authM.signOut(auth); } catch (e) {}
+      return kept ? "kept" : "deleted";
+    };
 
     var ownerUid = null;
     try { var o = await fsM.getDoc(fsM.doc(fs, "config", "owner")); ownerUid = o.exists() ? o.data().uid : null; } catch (e) {}
@@ -1067,9 +1151,153 @@
       setStatus(c.status, "La sala si sta liberando");
       enter = false; label = "In chiusura";
     }
+    if (r.pt && !canEnterPT() && enter) {
+      enter = false; label = "Solo su invito";
+      setStatus(c.status, "Entra con il link del tuo personal trainer");
+    }
     var blocked = !ready || !uid || canWrite === false || joining;
     c.btn.disabled = !enter || blocked;
     c.btn.textContent = (joining && enter) ? "Entro…" : label;
+  }
+
+  /* ---------- privacy, avviso medico, età minima ---------- */
+  var PRIVACY_OWNER = "Administrator di Palestra Live";   // titolare del trattamento: va scritto il nome vero
+  var PRIVACY_MAIL = "";                                  // email di contatto (in arrivo)
+  var SITE_URL = "https://elisaa88.github.io/palestra-live/";
+  var CONSENT_KEY = "pl-consent", CONSENT_VER = "v1";
+  function hasConsent() { try { return localStorage.getItem(CONSENT_KEY) === CONSENT_VER; } catch (e) { return false; } }
+  var lastFocus = null;
+  function openDialog(id) { lastFocus = document.activeElement; $(id).hidden = false; var b = $(id).querySelector("button, input"); if (b) b.focus(); }
+  function closeDialog(id) { $(id).hidden = true; if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {} }
+  window.__plOpenPrivacy = function () { openDialog("#privacy"); };
+  var consentFor = null;
+  function askConsent(id) {
+    consentFor = id;
+    ["#ckAge", "#ckMed", "#ckPriv"].forEach(function (k) { $(k).checked = false; });
+    $("#consentYes").disabled = true;
+    openDialog("#consent");
+  }
+  function setupLegal() {
+    $("#pvOwner").textContent = PRIVACY_OWNER;
+    $("#pvMail").textContent = PRIVACY_MAIL || "l'indirizzo email che sarà indicato qui a breve";
+    $("#openPrivacy").addEventListener("click", function () { openDialog("#privacy"); });
+    $("#privacyClose").addEventListener("click", function () { closeDialog("#privacy"); });
+    $("#consentPrivacy").addEventListener("click", function (e) { e.preventDefault(); openDialog("#privacy"); });
+    ["#ckAge", "#ckMed", "#ckPriv"].forEach(function (k) {
+      $(k).addEventListener("change", function () { $("#consentYes").disabled = !($("#ckAge").checked && $("#ckMed").checked && $("#ckPriv").checked); });
+    });
+    $("#consentNo").addEventListener("click", function () { consentFor = null; closeDialog("#consent"); });
+    $("#consentYes").addEventListener("click", function () {
+      try { localStorage.setItem(CONSENT_KEY, CONSENT_VER); } catch (e) {}
+      var id = consentFor; consentFor = null; closeDialog("#consent");
+      if (id) join(id);
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      if (!$("#privacy").hidden) closeDialog("#privacy"); else if (!$("#consent").hidden) { consentFor = null; closeDialog("#consent"); }
+    });
+    $("#forgetMe").addEventListener("click", forgetMe);
+  }
+
+  /* ---------- sala Personal trainer solo su invito ---------- */
+  var INVITE_RE = /^[A-Za-z0-9]{12,40}$/, ptPass = false, inviteCode = null;
+  (function readInviteFromLink() {
+    var m = /(?:^#|&)invito=([A-Za-z0-9]{12,40})/.exec(location.hash || "");
+    if (!m) return;
+    try { localStorage.setItem("pl-invite", m[1]); } catch (e) {}
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  })();
+  function canEnterPT() { return isOwner || ptPass; }
+  async function usePass() {
+    var code = null; try { code = localStorage.getItem("pl-invite"); } catch (e) {}
+    if (!code || !INVITE_RE.test(code) || isOwner) return;
+    try {
+      await db.doc("passes/" + uid).set({ code: code });
+      ptPass = true; tick();
+      toast("Invito accettato: puoi entrare nella sala Personal trainer.");
+    } catch (e) {
+      try { localStorage.removeItem("pl-invite"); } catch (e2) {}
+      toast("Il link d'invito non è valido o è scaduto. Chiedine uno nuovo al tuo personal trainer.");
+    }
+  }
+  function inviteUrl(code) { return SITE_URL + "#invito=" + code; }
+  function renderInvite() {
+    $("#inviteLink").textContent = inviteCode ? inviteUrl(inviteCode) : "Preparo il link…";
+    $("#inviteCopy").disabled = !inviteCode;
+  }
+  async function newInvite(oldCodes) {
+    var code = newId() + newId() + newId();
+    await db.doc("invites/" + code).set({ at: Date.now() });
+    (oldCodes || []).forEach(function (c) { db.doc("invites/" + c).delete().catch(function () {}); });
+    inviteCode = code; renderInvite();
+    return code;
+  }
+  function setupInvites(listen) {
+    if (!isOwner) return;
+    var codes = [], made = false;
+    listen(db.collection("invites"), function (s) {
+      codes = s.docs.map(function (d) { return d.id; }).filter(function (c) { return INVITE_RE.test(c); });
+      if (codes.length) { inviteCode = codes[codes.length - 1]; renderInvite(); }
+      else if (!made) { made = true; newInvite([]).catch(function () { $("#inviteLink").textContent = "Non riesco a creare il link adesso. Riprova tra poco."; }); }
+    }, "inviti");
+    $("#inviteCopy").addEventListener("click", function () {
+      if (!inviteCode) return;
+      var url = inviteUrl(inviteCode);
+      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { toast("Link copiato: incollalo su WhatsApp o in un messaggio."); },
+        function () { toast("Tieni premuto sul link per copiarlo."); });
+    });
+    $("#inviteNew").addEventListener("click", function () {
+      if (!confirm("Creo un link nuovo? Chi ha il vecchio link non potrà più entrare nella sala Personal trainer.")) return;
+      newInvite(codes.slice()).then(function () { toast("Link nuovo pronto: mandalo ai tuoi clienti."); }, function () { toast("Non riesco a creare il link adesso. Riprova tra poco."); });
+    });
+  }
+
+  /* ---------- cancella i miei dati ---------- */
+  function onceCol(path) {
+    return new Promise(function (res) {
+      var done = false, un = null;
+      try {
+        un = db.collection(path).onSnapshot(function (s) {
+          if (done) return; done = true; res(s.docs || []);
+          setTimeout(function () { try { if (typeof un === "function") un(); } catch (e) {} }, 0);
+        }, function () { if (!done) { done = true; res([]); } });
+      } catch (e) { done = true; res([]); }
+      setTimeout(function () { if (!done) { done = true; res([]); try { if (typeof un === "function") un(); } catch (e) {} } }, 8000);
+    });
+  }
+  var forgetting = false;
+  async function forgetMe() {
+    if (forgetting) return;
+    if (!db || !uid) { toast("Apri la pagina con il tuo account per cancellare i tuoi dati."); return; }
+    if (!confirm("Vuoi cancellare tutti i tuoi dati da Palestra Live? Nome, foto, posti nelle sale e messaggi della chat verranno eliminati, e uscirai dall'account.")) return;
+    forgetting = true; $("#forgetMe").disabled = true; toast("Cancello i tuoi dati…");
+    var del = function (path) { return db.doc(path).delete().catch(function () {}); };
+    try {
+      if (joined) { try { await leave(); } catch (e) {} }
+      for (var i = 0; i < ROOMS.length; i++) {
+        var id = ROOMS[i].id;
+        await del("rooms/" + id + "/members/" + uid);
+        var msgs = await onceCol("rooms/" + id + "/chat");
+        await Promise.all(msgs.filter(function (d) { var v = d.data() || {}; return v.uid === uid; }).map(function (d) { return del("rooms/" + id + "/chat/" + d.id); }));
+        var sigs = await onceCol("rooms/" + id + "/sig");
+        await Promise.all(sigs.filter(function (d) { var v = d.data() || {}; return v.a === uid || v.b === uid; }).map(function (d) { return del("rooms/" + id + "/sig/" + d.id); }));
+      }
+      if (myPhotoId && assetsApi) { try { await assetsApi.delete(myPhotoId); } catch (e) {} }
+      await del("people/" + uid);
+      await del("passes/" + uid);
+      await del("accounts/" + uid);
+    } catch (e) { reportError(e, "cancella i miei dati"); }
+    ["pl-name", "pl-voice", "pl-invite", CONSENT_KEY].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+    if (typeof window.__plForget === "function") {
+      var r = null; try { r = await window.__plForget(); } catch (e) {}
+      alert(r === "kept"
+        ? "Ho cancellato i tuoi dati da Palestra Live. Per togliere anche il collegamento con il tuo account Google, entra di nuovo e ripremi \"Cancella i miei dati\"."
+        : "Fatto: i tuoi dati sono stati cancellati e sei uscito dall'account.");
+      location.reload();
+    } else {
+      alert("Fatto: i tuoi dati sono stati cancellati da Palestra Live.");
+      location.reload();
+    }
   }
 
   /* ---------- sala ---------- */
@@ -1715,6 +1943,8 @@
     if (!db || !uid) { toast("Apri la pagina con il tuo account per entrare."); return; }
     var name = getName();
     if (!name) { $("#name").focus(); toast("Scrivi il tuo nome per entrare."); return; }
+    if (isPT(id) && !canEnterPT()) { toast("La sala Personal trainer è solo su invito: chiedi il link al tuo personal trainer."); return; }
+    if (!hasConsent()) { askConsent(id); return; }
     var now = Date.now(), d = derive(id, now);
     if (d.phase !== "idle" && d.phase !== "waiting" && d.phase !== "open") { toast("Il corso è già iniziato. Entra quando finisce."); return; }
     if (d.n >= capOf(id)) { toast("La sala è piena."); return; }
@@ -1963,6 +2193,10 @@
     }
 
     $("#ownerTools").hidden = !isOwner;
+    if (!isOwner && db) {
+      try { db.doc("passes/" + uid).onSnapshot(function (s) { var v = s && s.exists ? s.data() : null; var ok = !!(v && INVITE_RE.test(String(v.code || ""))); if (ok !== ptPass) { ptPass = ok; tick(); } }, function () {}); } catch (e) {}
+      usePass();
+    }
     renderMyPhoto();
     c.use("assets").then(function (a) { assetsApi = a; renderMyPhoto(); }).catch(function () {});
     // ascolto del database che, se si interrompe, avvisa e riparte da solo dopo qualche secondo
@@ -1990,6 +2224,7 @@
       };
     }
     listenFn = listen;
+    safe(function () { setupInvites(listen); }, "inviti");
     if (uid) {
       listen(db.doc("people/" + uid), function (s) {
         var dd = s.exists ? s.data() : null;
@@ -2031,6 +2266,7 @@
     if (!lostCount) setNotice(baseNotice());
   }
 
+  safe(setupLegal, "privacy");
   boot();
 })();
 </script>

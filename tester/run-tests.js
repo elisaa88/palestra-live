@@ -100,6 +100,13 @@ async function newPerson(browser, opts) {
   });
   const cfg = { uid: opts.uid, name: opts.name || "", owner: !!opts.owner, canWrite: opts.canWrite ?? true, assets: opts.assets ?? true, avatar: opts.avatar };
   await ctx.addInitScript(MOCK, cfg);
+  // consenso (età, avviso medico, privacy) già dato e invito alla sala Personal trainer, salvo prove che li vogliono controllare
+  await ctx.addInitScript((o) => {
+    try {
+      if (!o.noConsent && !localStorage.getItem("pl-consent")) localStorage.setItem("pl-consent", "v1");
+      if (!o.noInvite && !localStorage.getItem("pl-invite")) localStorage.setItem("pl-invite", "provainvito1234");
+    } catch (e) {}
+  }, { noConsent: !!opts.noConsent, noInvite: !!opts.noInvite });
   // voce del coach finta: registra i testi detti (window.__said) e le interruzioni (window.__cancels)
   if (opts.fakeVoice) await ctx.addInitScript(() => {
     window.__said = []; window.__cancels = 0;
