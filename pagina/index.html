@@ -127,7 +127,7 @@
   .seat.me .tile { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--tape); }
   .seat.me .tile video { transform: scaleX(-1); }
   .seat { position: relative; }
-  .vstate { position: absolute; left: 4px; right: 4px; top: 50%; transform: translateY(-50%); z-index: 2; font-family: var(--font-body, inherit); font-size: .68rem; font-weight: 600; line-height: 1.2; color: #fff; background: rgba(0,0,0,.7); border-radius: 8px; padding: 4px 5px; text-align: center; pointer-events: none; }
+  .vstate { position: absolute; left: 4px; right: 4px; top: 50%; transform: translateY(-50%); z-index: 2; font-family: var(--font-body, inherit); font-size: .75rem; font-weight: 600; line-height: 1.2; color: #fff; background: rgba(0,0,0,.7); border-radius: 8px; padding: 4px 5px; text-align: center; pointer-events: none; }
   .vstate[hidden] { display: none; }
   .seat .nm { font-size: .8rem; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.2em; }
   .seat.me .nm { color: var(--ink); font-weight: 600; }
@@ -151,7 +151,7 @@
   .dk { position: relative; flex: 1 1 0; min-width: 0; max-width: 84px; min-height: 58px; overflow: hidden; border: 0; border-radius: 16px; background: transparent; color: #fff; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px; font-size: 0; line-height: 1; }
   .dk::before { content: ""; width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
-  .dk::after { content: attr(data-short); font-family: var(--font-body, inherit); font-size: .66rem; font-weight: 600; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .dk::after { content: attr(data-short); content: attr(data-short) / ""; font-family: var(--font-body, inherit); font-size: .75rem; font-weight: 600; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .dk:hover:not(:disabled) { background: rgba(255,255,255,.12); }
   .dk:focus-visible { outline: 3px solid var(--tape, #FFC83D); outline-offset: 1px; }
   .dk:disabled { opacity: .5; cursor: default; }
@@ -167,16 +167,17 @@
   .dk.out { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10.09 15.59 11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5a2 2 0 0 0-2 2v4h2V5h14v14H5v-4H3v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z'/%3E%3C/svg%3E"); }
   /* pulsante per silenziare la coach, dentro il suo riquadro */
   .mute { position: absolute; right: 8px; bottom: 8px; z-index: 3; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px;
-    background: rgba(23,23,28,.82); color: #fff; padding: 7px 12px 7px 10px; min-height: 36px; cursor: pointer; font-size: 0; line-height: 1; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+    background: rgba(23,23,28,.82); color: #fff; padding: 8px 14px 8px 12px; min-height: 44px; cursor: pointer; font-size: 0; line-height: 1; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
   .mute::before { content: ""; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat;
     --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.47 4.47 0 0 0 2.5-4zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06a9 9 0 0 0 0-17.54z'/%3E%3C/svg%3E"); }
-  .mute::after { content: attr(data-short); font-family: var(--font-body, inherit); font-size: .78rem; font-weight: 700; }
+  .mute::after { content: attr(data-short); content: attr(data-short) / ""; font-family: var(--font-body, inherit); font-size: .8rem; font-weight: 700; }
   .mute[aria-pressed="false"] { background: #FF4A5A; }
   .mute[aria-pressed="false"]::before { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16.5 12A4.5 4.5 0 0 0 14 8v2.18l2.45 2.45a4.2 4.2 0 0 0 .05-.63zM19 12a6.9 6.9 0 0 1-.54 2.7l1.51 1.51A8.8 8.8 0 0 0 21 12a9 9 0 0 0-7-8.77v2.06A7 7 0 0 1 19 12zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25A6.9 6.9 0 0 1 14 18.7v2.06a8.9 8.9 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z'/%3E%3C/svg%3E"); }
   .mute:focus-visible { outline: 3px solid var(--tape, #FFC83D); outline-offset: 2px; }
-  @media (max-width: 520px) { .mute { right: 6px; bottom: 6px; padding: 6px 10px 6px 8px; min-height: 32px; } .mute::after { font-size: .7rem; } }
+  @media (max-width: 520px) { .mute { right: 6px; bottom: 6px; padding: 6px 12px 6px 10px; min-height: 40px; } .mute::after { font-size: .75rem; } }
   #room.chat-open .dk.chat-t { background: #fff; color: var(--ink); }
   #room:has(#callBox[hidden]) .dk.dk-cam, #room:has(#chatBox[hidden]) .dk.chat-t { display: none; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .chat-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .chat-close { display: none; border: 0; background: var(--mat); color: var(--ink); width: 36px; height: 36px; border-radius: 50%; font-size: 1rem; cursor: pointer; }
   /* telefono e tablet: la chat si apre come un pannello sopra la barra */
@@ -342,7 +343,7 @@
 
     <div id="chatBox" class="chat" hidden>
       <div class="chat-top"><p class="label">Chat della sala</p><button class="chat-close" id="chatClose" type="button" aria-label="Chiudi la chat">✕</button></div>
-      <div id="chatList" class="chat-list" aria-live="polite"></div>
+      <div id="chatList" class="chat-list" aria-live="off"></div><p id="chatSay" class="sr-only" aria-live="polite"></p>
       <form id="chatForm" class="chat-form" autocomplete="off">
         <input id="chatInput" maxlength="200" placeholder="Scrivi un messaggio…" aria-label="Scrivi un messaggio">
         <button class="btn" type="submit">Invia</button>
@@ -436,7 +437,7 @@
     if (!u) u = await askLogin(authM, auth);
 
     // nome e foto dell'account, perché gli altri li vedano nei posti della sala
-    fsM.setDoc(fsM.doc(fs, "accounts", u.uid), { avatar: u.photoURL || "", name: String(u.displayName || "").slice(0, 40) }, { merge: true }).catch(function () {});
+    fsM.setDoc(fsM.doc(fs, "accounts", u.uid), { avatar: u.photoURL || "", name: "" }, { merge: true }).catch(function () {});
 
     // pulsante per uscire dall'account
     var row = document.querySelector(".photo-row");
@@ -538,7 +539,7 @@
 (function () {
   "use strict";
 
-  var CAP = 10, WAIT_MS = 5 * 60 * 1000, QUICK_WAIT_MS = 20 * 1000, STALE_MS = 90 * 1000, BEAT_MS = 30 * 1000, GRACE_MS = 5000;
+  var CAP = 10, WAIT_MS = 5 * 60 * 1000, QUICK_WAIT_MS = 20 * 1000, STALE_MS = 300 * 1000, BEAT_MS = 60 * 1000, BEAT_LIVE_MS = 120 * 1000, GRACE_MS = 5000;
 
   var ROOM_COLORS = { yoga: "#F59E2B", hiit: "#FF4A5A", pilates: "#14B8A6", stretching: "#4F7BFF", personal: "#7357F6" };
   var ROOMS = [
@@ -578,16 +579,16 @@
     guerriero: ["Guerriero due", "Gamba davanti piegata, braccia aperte, sguardo sulla mano anteriore. A metà cambia lato."],
     triangolo: ["Triangolo", "Gambe larghe e tese, scendi di lato verso la gamba davanti, braccio opposto verso il cielo. A metà cambia lato."],
     albero: ["Albero", "In equilibrio su una gamba, piede dell'altra sull'interno coscia, mani al petto. A metà cambia gamba."],
-    riposo: ["Rilassamento finale", "Sdraiata sulla schiena, braccia aperte. Respira senza forzare e lascia pesare il corpo."],
-    torsione_terra: ["Torsione a terra", "Sdraiata, ginocchia piegate che cadono da un lato, sguardo dall'altro. A metà cambia lato."],
+    riposo: ["Rilassamento finale", "Sdraiati sulla schiena, braccia aperte. Respira senza forzare e lascia pesare il corpo."],
+    torsione_terra: ["Torsione a terra", "Sdraiati, ginocchia piegate che cadono da un lato, sguardo dall'altro. A metà cambia lato."],
     hundred: ["The hundred", "Testa e spalle sollevate, braccia che pompano piano. Inspira per cinque battiti, espira per cinque."],
     rollup: ["Roll up", "Sali vertebra dopo vertebra, poi scendi controllando. Niente slancio."],
     slstretch: ["Single leg stretch", "Alterna le ginocchia al petto, mani sullo stinco, schiena ben appoggiata."],
     ponte: ["Ponte", "Pianta i piedi, solleva il bacino arrotolando la schiena. Stringi i glutei in alto."],
-    laterale: ["Gamba laterale", "Sdraiata su un fianco, gamba tesa che sale e scende senza muovere il bacino. A metà cambia lato."],
+    laterale: ["Gamba laterale", "Sdraiati su un fianco, gamba tesa che sale e scende senza muovere il bacino. A metà cambia lato."],
     superman: ["Superman", "A pancia in giù, solleva insieme braccia e gambe, sguardo verso il tappetino."],
     crunch: ["Crunch", "Ginocchia piegate, solleva le spalle espirando, mento lontano dal petto."],
-    deadbug: ["Dead bug", "Sdraiata, braccia e ginocchia in alto: allunga braccio e gamba opposti, schiena sempre a terra."],
+    deadbug: ["Dead bug", "Sdraiati, braccia e ginocchia in alto: allunga braccio e gamba opposti, schiena sempre a terra."],
     collo: ["Allungamento del collo", "Inclina l'orecchio verso la spalla, senza alzare la spalla. A metà cambia lato."],
     spalle: ["Spalle", "Porta un braccio davanti al petto e tienilo con l'altro. A metà cambia braccio."],
     tricipiti: ["Tricipiti", "Mano dietro la nuca, l'altra spinge piano il gomito. A metà cambia braccio."],
@@ -595,7 +596,7 @@
     quadricipiti: ["Quadricipiti", "In piedi, tira un tallone verso il gluteo tenendo le ginocchia vicine. A metà cambia gamba."],
     retro: ["Retro coscia", "Gamba tesa davanti, tallone a terra, piegati in avanti dal bacino con la schiena piatta. A metà cambia gamba."],
     polpacci: ["Polpacci", "Una gamba indietro con il tallone a terra, spingi il peso in avanti. A metà cambia gamba."],
-    farfalla: ["Farfalla", "Seduta, piante dei piedi unite, lascia scendere le ginocchia. Schiena lunga."],
+    farfalla: ["Farfalla", "Da seduti, piante dei piedi unite, lascia scendere le ginocchia. Schiena lunga."],
     torsione_seduta: ["Torsione da seduta", "Schiena lunga, ruota il busto da un lato aiutandoti con le mani. A metà cambia lato."]
   };
   var SIDES = { guerriero: 1, triangolo: 1, albero: 1, torsione_terra: 1, laterale: 1, collo: 1, spalle: 1, tricipiti: 1, quadricipiti: 1, retro: 1, polpacci: 1, torsione_seduta: 1 };
@@ -728,6 +729,7 @@
   window.addEventListener("pl-blob", function () { renderMyPhoto(); tick(); });
 
   /* ---------- chat della sala ---------- */
+  var chatSaidId = null;
   var chats = {}, chatKey = null, chatForceScroll = false, chatLastSent = 0;
   function hhmm(t) { var d = new Date(Number(t) || 0); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
   function renderChat() {
@@ -749,6 +751,9 @@
       box.appendChild(el("div", "msg-text", m.text.slice(0, 200)));
       list.appendChild(box);
     });
+    var last = msgs[msgs.length - 1];
+    if (last && last.uid !== uid && !chatForceScroll && chatSaidId !== last.id) $("#chatSay").textContent = "Messaggio di " + (String(last.name || "").slice(0, 24) || "qualcuno") + ": " + last.text.slice(0, 200);
+    if (last) chatSaidId = last.id;
     if (atBottom || chatForceScroll) list.scrollTop = list.scrollHeight;
     chatForceScroll = false;
   }
@@ -1082,7 +1087,7 @@
   }
 
   function showRoom(id) {
-    viewId = id; chatKey = null; chatForceScroll = true;
+    viewId = id; chatKey = null; chatForceScroll = true; chatSeen = 0;
     var r = roomById(id);
     $("#lobby").hidden = true; $("#room").hidden = false;
     $("#room").style.setProperty("--room", ROOM_COLORS[id]);
@@ -1125,6 +1130,7 @@
     }
     $("#leave").hidden = !joined;
     $("#leave2").hidden = !joined;
+    $("#dock").hidden = !joined;
 
     $("#seats").hidden = !joined;
     if (done && !joined) {
@@ -1478,19 +1484,19 @@
   };
   var LINES = {
     fiato: ["Inspira dal naso…", "Ed espira piano dalla bocca…"],
-    cardio: ["Dai, non mollare!", "Ottimo ritmo, continua così!", "Respira, non trattenere il fiato!", "Spingi, ce la fai!", "Bravissima, sei fortissima!", "Tieni il ritmo, ci sei quasi!", "Braccia attive, aiutati con le braccia!", "Sorridi, stai andando alla grande!"],
-    forza: ["Espira nello sforzo, inspira quando torni.", "Addominali attivi, schiena protetta.", "Bravissima, movimento controllato!", "Qualità prima della velocità.", "Ancora un po', senti i muscoli che lavorano!", "Non mollare adesso, sei forte!", "Respira, non trattenere il fiato.", "Ottimo lavoro, continua così!"],
-    yoga: ["Inspira… e allunga.", "Espira… e scendi un po' di più nella posizione.", "Respira dentro la posizione.", "Rilassa il viso e le spalle.", "Senti i piedi ben radicati a terra.", "Bravissima, resta qui e respira."],
-    stretch: ["Respira e lascia andare.", "Nessun dolore, solo una leggera tensione.", "Rilassa le spalle, lontane dalle orecchie.", "Ad ogni espirazione allunga un pochino di più.", "Bravissima, il corpo ti ringrazia."],
-    sciolto: ["Movimenti ampi e morbidi.", "Sciogli bene le articolazioni.", "Respira con calma, ci stiamo scaldando.", "Bravissima, così il corpo si prepara."],
-    recupero: ["Respira profondamente, recupera il fiato.", "Bevi un sorso d'acqua se ti serve.", "Bravissima, stai andando benissimo!", "Scrolla le gambe e le braccia."]
+    cardio: ["Dai, non mollare!", "Ottimo ritmo, continua così!", "Respira, non trattenere il fiato!", "Spingi, ce la fai!", "Grande, sei una forza!", "Tieni il ritmo, ci sei quasi!", "Braccia attive, aiutati con le braccia!", "Sorridi, stai andando alla grande!"],
+    forza: ["Espira nello sforzo, inspira quando torni.", "Addominali attivi, schiena protetta.", "Ottimo, movimento controllato!", "Qualità prima della velocità.", "Ancora un po', senti i muscoli che lavorano!", "Non mollare adesso, ce la fai!", "Respira, non trattenere il fiato.", "Ottimo lavoro, continua così!"],
+    yoga: ["Inspira… e allunga.", "Espira… e scendi un po' di più nella posizione.", "Respira dentro la posizione.", "Rilassa il viso e le spalle.", "Senti i piedi ben radicati a terra.", "Ottimo, resta qui e respira."],
+    stretch: ["Respira e lascia andare.", "Nessun dolore, solo una leggera tensione.", "Rilassa le spalle, lontane dalle orecchie.", "Ad ogni espirazione allunga un pochino di più.", "Ottimo, il corpo ti ringrazia."],
+    sciolto: ["Movimenti ampi e morbidi.", "Sciogli bene le articolazioni.", "Respira con calma, ci stiamo scaldando.", "Bene, così il corpo si prepara."],
+    recupero: ["Respira profondamente, recupera il fiato.", "Bevi un sorso d'acqua se ti serve.", "Grande, stai andando benissimo!", "Scrolla le gambe e le braccia."]
   };
   // consigli in più per gli esercizi più tecnici
   var TIPS = {
     squat: ["Spingi il bacino indietro come per sederti.", "Ginocchia in linea con le punte dei piedi.", "Spingi sui talloni per risalire!"],
     affondi: ["Busto dritto, sguardo avanti.", "Spingi sul tallone davanti per tornare su."],
     piegamenti: ["Gomiti a 45 gradi, non troppo aperti.", "Corpo dritto come una tavola."],
-    plank: ["Non far cadere il bacino!", "Spingi gli avambracci nel tappetino.", "Respira, tieni duro, sei fortissima!"],
+    plank: ["Non far cadere il bacino!", "Spingi gli avambracci nel tappetino.", "Respira, tieni duro, ce la fai!"],
     plank_braccia: ["Spalle sopra le mani.", "Bacino in linea, addominali stretti!"],
     jack: ["Atterra morbido sulle punte!", "Braccia ben alte sopra la testa!"],
     climber: ["Ginocchia al petto, veloce!", "Bacino basso, spalle ferme!"],
@@ -1526,7 +1532,7 @@
     // conto alla rovescia negli esercizi intensi
     if ((kind === "cardio" || kind === "forza") && step.s >= 25) {
       if (left <= 10500 && left > 8500) return sayOnce(base + ":10", "Ultimi dieci secondi, dai tutto!");
-      if (left <= 3600 && left > 2500) return sayOnce(base + ":3", "Tre, due, uno… bravissima!");
+      if (left <= 3600 && left > 2500) return sayOnce(base + ":3", "Tre, due, uno… grande!");
       if (left <= 10500) return;
     }
     var start = voice.introEnd || 8000;
@@ -1540,7 +1546,7 @@
     voice.slot = slot;
     var list = LINES[kind] || LINES.stretch, tips = TIPS[step.a] || [];
     var text;
-    if (kind === "fiato") text = (k % 6 === 5) ? "Bravissima, lascia andare tutte le tensioni." : list[k % 2];
+    if (kind === "fiato") text = (k % 6 === 5) ? "Ottimo, lascia andare tutte le tensioni." : list[k % 2];
     else if (tips.length && k % 2 === 0) text = tips[(k / 2) % tips.length];
     else text = list[(k + st.i) % list.length];
     say(text);
@@ -1553,8 +1559,6 @@
   var RTC_CFG = { iceServers: [
     { urls: ["stun:stun.l.google.com:19302", "stun:stun.relay.metered.ca:80"] },
     { urls: "turn:global.relay.metered.ca:80", username: TURN_USER, credential: TURN_PASS },
-    { urls: "turn:global.relay.metered.ca:80?transport=tcp", username: TURN_USER, credential: TURN_PASS },
-    { urls: "turn:global.relay.metered.ca:443", username: TURN_USER, credential: TURN_PASS },
     { urls: "turns:global.relay.metered.ca:443?transport=tcp", username: TURN_USER, credential: TURN_PASS }
   ] };
   var vid = { stream: null, on: false, mic: true, peers: map(), sigs: map(), busy: false };
@@ -1570,9 +1574,9 @@
         audio: { echoCancellation: true, noiseSuppression: true }
       });
       if (!joined) { vid.stream.getTracks().forEach(function (t) { t.stop(); }); vid.stream = null; vid.busy = false; renderVidButtons(); return; }
-      vid.on = true; vid.mic = true;
+      vid.on = true; setMic(false);   // microfono spento all'inizio: niente eco della coach; si accende con "Micro"
       await memberRef(joined.id, uid).update({ cam: true });
-      vidMsg("Telecamera accesa: vedi gli altri nei quadrati dei posti. Se qualcuno non compare, la sua rete potrebbe bloccare il video: usate il link Jitsi.");
+      vidMsg("Telecamera accesa, microfono spento: tocca \"Micro\" nella barra in basso per parlare. Se qualcuno non compare, usate il link Jitsi.");
     } catch (e) {
       var wasAsked = !!vid.stream;
       vidStop(false);
@@ -1640,7 +1644,7 @@
       var still = function () { return vid.on && vid.stream && joined && joined.id === id && joined.cycle === cyc; };
       active.forEach(function (m) { if (!m.bot && m.id !== uid && m.cam) want[m.id] = 1; });
       for (var k in vid.peers) if (!want[k]) closePeer(k);
-      for (var other in want) {
+      var one = async function (other) {
         var a = uid < other ? uid : other, b = uid < other ? other : uid, key = sigId(cyc, a, b), sd = (vid.sigs[id] || {})[key], p = vid.peers[other];
         if (p && p.failedAt && Date.now() - p.failedAt > 4000) { closePeer(other); p = null; }
         if (a === uid) {
@@ -1649,7 +1653,7 @@
             p.v = newId();
             await p.pc.setLocalDescription(await p.pc.createOffer());
             await waitIce(p.pc);
-            if (!still()) break;
+            if (!still()) return;
             await db.doc("rooms/" + id + "/sig/" + key).set({ cycle: cyc, a: a, b: b, v: p.v, offer: p.pc.localDescription.sdp, answer: null, av: null });
           } else if (sd && sd.answer && sd.av === p.v && p.pc.signalingState === "have-local-offer") {
             await p.pc.setRemoteDescription({ type: "answer", sdp: sd.answer });
@@ -1662,10 +1666,13 @@
           await p.pc.setRemoteDescription({ type: "offer", sdp: sd.offer });
           await p.pc.setLocalDescription(await p.pc.createAnswer());
           await waitIce(p.pc);
-          if (!still()) break;
+          if (!still()) return;
           await db.doc("rooms/" + id + "/sig/" + key).update({ answer: p.pc.localDescription.sdp, av: sd.v });
         }
-      }
+      };
+      var errs = [];
+      await Promise.all(Object.keys(want).map(function (o) { return one(o).catch(function (e) { errs.push(e); }); }));
+      if (errs.length) throw errs[0];
     } catch (e) {
       if (vid.on && joined && !vid.warned) { vid.warned = true; vidMsg("Il collegamento video non riesce. Se continua, usate il link Jitsi qui sotto."); }
     }
@@ -1719,12 +1726,10 @@
         waitMs = $("#quick").checked && isOwner ? QUICK_WAIT_MS : WAIT_MS;
         if (isPT(id)) await roomRef(id).set({ phase: "open", cycle: cycle, endsAt: null, waitMs: null, liveAt: null, liveEndsAt: null });
         else await roomRef(id).set({ phase: "waiting", cycle: cycle, endsAt: now + waitMs, waitMs: waitMs, liveAt: null, liveEndsAt: null });
-        var running = function (c) { var lv = lives[id][c]; return lv && now < lv.liveEndsAt; };
-        (chats[id] || []).forEach(function (m) { if (m.cycle !== cycle && !running(m.cycle)) db.doc("rooms/" + id + "/chat/" + m.id).delete().catch(function () {}); });
-        Object.keys(lives[id]).forEach(function (c) { if (!running(c)) db.doc("rooms/" + id + "/live/" + c).delete().catch(function () {}); });
       }
       await memberRef(id, uid).set({ name: name, joinedAt: now, seen: now, cycle: cycle, photo: myPhotoId || null });
       joined = { id: id, cycle: cycle, joinedAt: now, sawLive: false, waitMs: d.n === 0 ? waitMs : null };
+      lastBeat = now;
       done = null;
       showRoom(id);
     } catch (e) {
@@ -1796,8 +1801,13 @@
     return (h1.toString(36) + h2.toString(36)).replace(/[^a-z0-9]/g, "").slice(0, 8).padEnd(8, "0");
   }
 
-  async function heartbeat() {
+  var lastBeat = 0;
+  async function heartbeat(force) {
     if (!joined) return;
+    // battito ogni minuto in attesa, ogni 2 minuti durante il corso: meno letture per tutti
+    var st = session(joined.id, joined.cycle, Date.now()), every = st.phase === "live" ? BEAT_LIVE_MS : BEAT_MS;
+    if (force !== true && Date.now() - lastBeat < every - 5000) return;
+    lastBeat = Date.now();
     try { await memberRef(joined.id, uid).update({ seen: Date.now() }); } catch (e) {}
   }
 
@@ -1813,12 +1823,54 @@
     }
   }
 
+  var chatSeen = 0, chatCount = function () { return 0; }, updateUnread = function () {};
+  /* ---------- ascolti della sala in cui sono (chat e segnali video): solo lì, non in tutte le sale ---------- */
+  var listenFn = null, roomSubs = { id: null, stops: [] };
+  function syncRoomSubs() {
+    var want = joined ? joined.id : null;
+    if (!listenFn || want === roomSubs.id) return;
+    roomSubs.stops.forEach(function (f) { try { f(); } catch (e) {} });
+    roomSubs = { id: want, stops: [] };
+    if (!want) return;
+    var cleaned = false;
+    roomSubs.stops.push(listenFn(db.collection("rooms/" + want + "/chat"), function (s) {
+      chats[want] = s.docs.map(function (dd) { var v = Object.assign({}, dd.data() || {}); v.id = dd.id; return v; });
+      if (!cleaned) { cleaned = true; cleanRoomLeftovers(want); }
+      renderChat(); updateUnread();
+    }, "chat " + want));
+    roomSubs.stops.push(listenFn(db.collection("rooms/" + want + "/sig"), function (s) {
+      var o = map(); s.docs.forEach(function (dd) { var v = dd.data() || {}; if (v && (v.a === uid || v.b === uid)) o[dd.id] = v; }); vid.sigs[want] = o;
+      if (!cleanedSig[want]) { cleanedSig[want] = true; cleanMySignals(want); }
+      if (joined && joined.id === want && vid.on) tick();
+    }, "video " + want));
+  }
+  // pulizia dei dati vecchi (pagine chiuse senza "Esci", corsi finiti): meno letture e niente dati personali che restano
+  var cleanedSig = map();
+  function cleanRoomLeftovers(id) {
+    if (!db || !joined || joined.id !== id) return;
+    var now = Date.now(), cyc = joined.cycle;
+    var running = function (c) { var lv = lives[id][c]; return c === cyc || (lv && now < lv.liveEndsAt); };
+    (chats[id] || []).forEach(function (m) {
+      var old = now - (Number(m.at) || 0) > 2 * 3600 * 1000;
+      if (!running(m.cycle) && (m.uid === uid || old || isOwner)) db.doc("rooms/" + id + "/chat/" + m.id).delete().catch(function () {});
+    });
+    Object.keys(lives[id]).forEach(function (c) { var lv = lives[id][c]; if (lv && now > lv.liveEndsAt) db.doc("rooms/" + id + "/live/" + c).delete().catch(function () {}); });
+    rooms[id].members.forEach(function (m) {
+      if (m.id !== uid && !m.bot && m.seen && now - m.seen > 10 * 60 * 1000) memberRef(id, m.id).delete().catch(function () {});
+    });
+  }
+  function cleanMySignals(id) {
+    var mine = vid.sigs[id] || map(), cyc = joined && joined.id === id ? joined.cycle : null;
+    Object.keys(mine).forEach(function (k) { var d = mine[k]; if (d && d.cycle !== cyc) db.doc("rooms/" + id + "/sig/" + k).delete().catch(function () {}); });
+  }
+
   /* ---------- avvio ---------- */
   function tick() {
     var now = Date.now();
     ROOMS.forEach(function (r) { safe(function () { updateCard(r, now); }, "scheda " + r.id); });
     safe(function () { updateRoom(now); }, "sala");
     safe(maybeStart, "partenza");
+    safe(syncRoomSubs, "ascolti della sala");
   }
 
   function setNotice(msg) { var n = $("#notice"); n.hidden = !msg; n.textContent = msg || ""; }
@@ -1852,8 +1904,11 @@
     $("#fillBots").addEventListener("click", function () { addBots(CAP); });
     $("#startNow").addEventListener("click", function () { startCourse(true); });
     // chat a pannello sul telefono, con il numero di messaggi non letti
-    var chatSeen = 0, badge = $("#chatBadge");
-    function chatCount() { return document.querySelectorAll("#chatList .msg:not(.mine)").length; }
+    var badge = $("#chatBadge");
+    chatCount = function () {
+      if (!joined) return 0;
+      return (chats[joined.id] || []).filter(function (m) { return m.cycle === joined.cycle && m.uid !== uid && typeof m.text === "string" && m.text; }).length;
+    };
     function chatOpen() { return $("#room").classList.contains("chat-open") || window.matchMedia("(min-width: 1000px)").matches; }
     function setChat(open) {
       $("#room").classList.toggle("chat-open", open);
@@ -1864,11 +1919,11 @@
     }
     $("#chatToggle").addEventListener("click", function () { setChat(!$("#room").classList.contains("chat-open")); if ($("#room").classList.contains("chat-open")) $("#chatInput").focus(); });
     $("#chatClose").addEventListener("click", function () { setChat(false); });
-    new MutationObserver(function () {
+    updateUnread = function () {
       var n = chatCount();
       if (chatOpen() || n < chatSeen) { chatSeen = n; badge.hidden = true; return; }
-      var b = badge; b.hidden = n - chatSeen <= 0; b.textContent = String(Math.min(n - chatSeen, 9)) + (n - chatSeen > 9 ? "+" : "");
-    }).observe($("#chatList"), { childList: true });
+      badge.hidden = n - chatSeen <= 0; badge.textContent = String(Math.min(n - chatSeen, 9)) + (n - chatSeen > 9 ? "+" : "");
+    };
     renderVoice();
     $("#voiceBtn").addEventListener("click", function () {
       voice.on = !voice.on; try { localStorage.setItem("pl-voice", voice.on ? "on" : "off"); } catch (e) {}
@@ -1877,10 +1932,10 @@
     });
     $("#vidOn").addEventListener("click", function () { if (vid.on) vidStop(false); else vidStart(); });
     $("#micBtn").addEventListener("click", function () { setMic(!vid.mic); });
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) { heartbeat(); tick(); } });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) { heartbeat(true); tick(); } });
     setInterval(tick, 1000);
     requestAnimationFrame(animFrame);
-    setInterval(heartbeat, BEAT_MS);
+    setInterval(heartbeat, 30 * 1000);
     tick();
     setNotice("Collegamento alle sale…");
 
@@ -1912,8 +1967,9 @@
     c.use("assets").then(function (a) { assetsApi = a; renderMyPhoto(); }).catch(function () {});
     // ascolto del database che, se si interrompe, avvisa e riparte da solo dopo qualche secondo
     function listen(ref, onData, what) {
-      var unsub = null, lost = false;
+      var unsub = null, lost = false, stopped = false;
       function start() {
+        if (stopped) return;
         try {
           unsub = ref.onSnapshot(function (s) {
             if (lost) { lost = false; lostCount = Math.max(0, lostCount - 1); if (!lostCount) setNotice(baseNotice()); }
@@ -1927,7 +1983,13 @@
         } catch (e) { reportError(e, what); setTimeout(start, 8000); }
       }
       start();
+      return function stop() {
+        stopped = true;
+        try { if (typeof unsub === "function") unsub(); } catch (e) {}
+        if (lost) { lost = false; lostCount = Math.max(0, lostCount - 1); if (!lostCount) setNotice(baseNotice()); }
+      };
     }
+    listenFn = listen;
     if (uid) {
       listen(db.doc("people/" + uid), function (s) {
         var dd = s.exists ? s.data() : null;
@@ -1944,14 +2006,6 @@
         if (!(nd && old && old.cycle && nd.cycle && reopened[r.id + "/" + nd.cycle] && old.cycle === nextCycle(nd.cycle))) rooms[r.id].doc = nd;
         rooms[r.id].loaded = true; gotData(loadTimer); tryRestore(); tick();
       }, "sala " + r.id);
-      listen(db.collection("rooms/" + r.id + "/chat"), function (s) {
-        chats[r.id] = s.docs.map(function (dd) { var v = Object.assign({}, dd.data() || {}); v.id = dd.id; return v; });
-        renderChat();
-      }, "chat " + r.id);
-      listen(db.collection("rooms/" + r.id + "/sig"), function (s) {
-        var o = map(); s.docs.forEach(function (dd) { var v = dd.data() || {}; if (v && (v.a === uid || v.b === uid)) o[dd.id] = v; }); vid.sigs[r.id] = o;
-        if (joined && joined.id === r.id && vid.on) tick();
-      }, "video " + r.id);
       listen(db.collection("rooms/" + r.id + "/live"), function (s) {
         var o = map(); s.docs.forEach(function (dd) { if (CYCLE_RE.test(dd.id)) { var v = cleanLive(dd.data()); if (v) o[dd.id] = v; } }); lives[r.id] = o;
         tryRestore(); tick();

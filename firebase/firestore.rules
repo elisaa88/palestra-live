@@ -11,6 +11,13 @@ service cloud.firestore {
     function knownRoom(room) { return room in ['yoga', 'hiit', 'pilates', 'stretching', 'personal']; }
     function okCycle(c) { return c is string && c.matches('[A-Za-z0-9]{4,40}'); }
     function numOrNull(d, k) { return !(k in d) || d[k] == null || d[k] is number; }
+    function nowMs() { return request.time.toMillis(); }
+    // un orario "vicino ad adesso" (entro 10 minuti), per non accettare date inventate
+    function nearNow(t) { return t is number && t > nowMs() - 600000 && t < nowMs() + 600000; }
+    function okRoomTimes(d) {
+      return (!('endsAt' in d) || d.endsAt == null || d.endsAt <= nowMs() + 360000)
+        && (!('liveEndsAt' in d) || d.liveEndsAt == null || d.liveEndsAt <= nowMs() + 2460000);
+    }
 
     // Proprietaria: si crea a mano dalla console (documento config/owner con il campo uid).
     match /config/{doc} {
@@ -26,7 +33,8 @@ service cloud.firestore {
         && request.resource.data.phase in ['idle', 'waiting', 'open', 'live']
         && okCycle(request.resource.data.cycle)
         && numOrNull(request.resource.data, 'endsAt') && numOrNull(request.resource.data, 'waitMs')
-        && numOrNull(request.resource.data, 'liveAt') && numOrNull(request.resource.data, 'liveEndsAt');
+        && numOrNull(request.resource.data, 'liveAt') && numOrNull(request.resource.data, 'liveEndsAt')
+        && okRoomTimes(request.resource.data);
       allow delete: if false;
 
       // Chi è nella sala: ognuno scrive solo il proprio posto; gli ospiti finti solo la proprietaria
@@ -38,7 +46,9 @@ service cloud.firestore {
           && okCycle(request.resource.data.cycle)
           && request.resource.data.seen is number && request.resource.data.seen <= request.time.toMillis() + 600000
           && (!('bot' in request.resource.data) || member.matches('bot-.*'));
-        allow delete: if signedIn();
+        // si cancella il proprio posto; la proprietaria anche gli ospiti finti; chiunque i posti abbandonati da più di 10 minuti
+        allow delete: if signedIn() && (member == request.auth.uid || isOwner()
+          || (resource.data.seen is number && resource.data.seen < nowMs() - 600000));
       }
 
       // Corsi partiti: orario di inizio e di fine di ogni gruppo
@@ -46,8 +56,11 @@ service cloud.firestore {
         allow read: if signedIn();
         allow create, update: if signedIn() && knownRoom(room) && okCycle(cycle)
           && request.resource.data.keys().hasOnly(['liveAt', 'liveEndsAt'])
-          && request.resource.data.liveAt is number && request.resource.data.liveEndsAt is number;
-        allow delete: if signedIn();
+          && nearNow(request.resource.data.liveAt) && request.resource.data.liveEndsAt is number
+          && request.resource.data.liveEndsAt > request.resource.data.liveAt
+          && request.resource.data.liveEndsAt - request.resource.data.liveAt <= 2700000;
+        // si cancella solo un corso già finito
+        allow delete: if signedIn() && resource.data.liveEndsAt is number && resource.data.liveEndsAt < nowMs();
       }
 
       // Segnali della videochiamata tra due persone (a chiama, b risponde)
@@ -69,9 +82,12 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 200
-          && request.resource.data.name is string && request.resource.data.name.size() <= 24;
+          && request.resource.data.name is string && request.resource.data.name.size() <= 24
+          && nearNow(request.resource.data.at) && okCycle(request.resource.data.cycle);
         allow update: if false;
-        allow delete: if signedIn();
+        // si cancellano i propri messaggi; la proprietaria tutti; chiunque quelli più vecchi di 2 ore
+        allow delete: if signedIn() && (resource.data.uid == request.auth.uid || isOwner()
+          || (resource.data.at is number && resource.data.at < nowMs() - 7200000));
       }
     }
 
@@ -81,13 +97,15 @@ service cloud.firestore {
       allow write: if signedIn() && uid == request.auth.uid
         && request.resource.data.keys().hasOnly(['avatar', 'name'])
         && request.resource.data.avatar is string && request.resource.data.avatar.size() <= 1000
-        && request.resource.data.name is string && request.resource.data.name.size() <= 40;
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 40));
     }
 
     // Quale foto ha scelto ognuno
     match /people/{uid} {
       allow read: if signedIn();
-      allow write: if signedIn() && uid == request.auth.uid;
+      allow write: if signedIn() && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['photo'])
+        && (request.resource.data.photo == null || (request.resource.data.photo is string && request.resource.data.photo.size() <= 64));
     }
 
     // Le foto caricate (piccole, massimo ~300 KB)

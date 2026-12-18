@@ -132,6 +132,8 @@ async function test(id, title, fn) {
 function expect(cond, msg) { if (!cond) throw new Error(msg); }
 const txt = (p, s) => p.locator(s).first().innerText();
 const vis = (p, s) => p.locator(s).first().isVisible();
+// schermi stretti (sotto 1000 px): la chat è un pannello che si apre con il pulsante "Chat" della barra in basso
+async function openChat(p) { if (!(await vis(p, "#chatBox")) && await vis(p, "#chatToggle")) { await p.click("#chatToggle"); await p.waitForTimeout(200); } }
 // le schede "gemelle" (.card.twin, corsi che si stanno allenando) non contano: roomIdx è la sala principale (0 = Yoga … 4 = Personal)
 async function enter(p, roomIdx = 0) { await p.locator("#grid .card:not(.twin) .btn").nth(roomIdx).click(); await p.waitForTimeout(500); }
 // testo dentro la scheda principale di una sala nella lobby (senza le gemelle): mtxt(p, 0, ".pill")
@@ -546,6 +548,7 @@ const liveVideos = (p) => p.evaluate(() => [...document.querySelectorAll("#seats
     const c = await newPerson(browser, { uid: "u_c", name: "Sara" });
     const d = await newPerson(browser, { uid: "u_d", name: "Paolo" });
     await enter(a); await enter(b);
+    await openChat(a); await openChat(b);
     await a.fill("#chatInput", "ciao dal primo gruppo"); await a.press("#chatInput", "Enter");
     await b.waitForFunction(() => document.querySelector("#chatList").textContent.includes("ciao dal primo gruppo"), null, { timeout: 5000 }).catch(() => {});
     expect((await txt(b, "#chatList")).includes("ciao dal primo gruppo"), "B non vede il messaggio di A");
@@ -558,6 +561,7 @@ const liveVideos = (p) => p.evaluate(() => [...document.querySelectorAll("#seats
     expect(!(await txt(c, "#chatList")).includes("ciao dal primo gruppo"), "C vede la chat del primo gruppo");
     expect((await c.getAttribute("#callLink", "href")) !== (await a.getAttribute("#callLink", "href")), "il link Jitsi di C è uguale a quello del primo gruppo");
     expect(store["rooms/yoga/members/u_c"].cycle !== store["rooms/yoga/members/u_a"].cycle, "C ha lo stesso ciclo di A");
+    await openChat(c);
     await c.fill("#chatInput", "ciao dal secondo gruppo"); await c.press("#chatInput", "Enter");
     await c.waitForFunction(() => document.querySelector("#chatList").textContent.includes("secondo gruppo"), null, { timeout: 5000 }).catch(() => {});
     expect((await txt(c, "#chatList")).includes("secondo gruppo"), "C non vede il proprio messaggio");
@@ -604,7 +608,10 @@ const liveVideos = (p) => p.evaluate(() => [...document.querySelectorAll("#seats
     expect(store["rooms/yoga/sig/" + cyc + "-u_a-u_b"], "manca il segnale rooms/yoga/sig/<ciclo>-u_a-u_b");
     expect((await txt(a, "#vidOn")) === "Spegni la telecamera", "pulsante: " + (await txt(a, "#vidOn")));
     // microfono
-    expect(await vis(a, "#micBtn") && (await txt(a, "#micBtn")) === "Spegni il microfono", "pulsante microfono: " + (await txt(a, "#micBtn")));
+    // il microfono parte spento (niente eco della voce della coach)
+    expect(await vis(a, "#micBtn") && (await txt(a, "#micBtn")) === "Accendi il microfono", "il microfono non parte spento: " + (await txt(a, "#micBtn")));
+    await a.click("#micBtn");
+    expect((await txt(a, "#micBtn")) === "Spegni il microfono", "il microfono non si accende: " + (await txt(a, "#micBtn")));
     await a.click("#micBtn");
     expect((await txt(a, "#micBtn")) === "Accendi il microfono", "il microfono non si spegne: " + (await txt(a, "#micBtn")));
     // il coach resta visibile accanto ai video
@@ -763,6 +770,7 @@ const liveVideos = (p) => p.evaluate(() => [...document.querySelectorAll("#seats
     for (const s of ["#coachBox", "#stageWait", "#stageLive", "#startBox", "#botTools", "#wClock"]) expect(!(await vis(o, s)), s + " si vede nella sala Personal trainer");
     expect(await vis(o, "#callBox") && await vis(o, "#vidOn") && await vis(o, "#callLink"), "manca la videochiamata");
     expect(/^https:\/\/meet\.jit\.si\/PalestraLive-personal-[a-z0-9]+#/.test(await o.getAttribute("#callLink", "href")), "link Jitsi: " + (await o.getAttribute("#callLink", "href")));
+    await openChat(o);
     expect(await vis(o, "#chatBox"), "manca la chat");
     await g.waitForTimeout(500);
     expect((await txt(g, card + " .pill")) === "Lezione in corso", "per gli altri la scheda dice: " + (await txt(g, card + " .pill")));
@@ -1041,7 +1049,7 @@ const liveVideos = (p) => p.evaluate(() => [...document.querySelectorAll("#seats
   });
 
   await test("T57", "Dati cattivi: 'bot: true' su un posto normale non lo rende eterno (scade come una persona); i veri ospite 'bot-' restano", async () => {
-    const now = Date.now(), old = now - 200000; // visti 200 s fa: una persona sarebbe già "uscita" (90 s)
+    const now = Date.now(), old = now - 400000; // visti 400 s fa: una persona sarebbe già "uscita" (300 s)
     store["rooms/yoga"] = { phase: "waiting", cycle: "cycbot01", endsAt: now + 300000, waitMs: 300000, liveAt: null, liveEndsAt: null };
     store["rooms/yoga/members/u_finto"] = { name: "Finto", bot: true, joinedAt: old, seen: old, cycle: "cycbot01", photo: null };
     store["rooms/hiit"] = { phase: "waiting", cycle: "cycbot02", endsAt: now + 300000, waitMs: 300000, liveAt: null, liveEndsAt: null };
