@@ -126,6 +126,9 @@
   .tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
   .seat.me .tile { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--tape); }
   .seat.me .tile video { transform: scaleX(-1); }
+  .seat { position: relative; }
+  .vstate { position: absolute; left: 4px; right: 4px; top: 50%; transform: translateY(-50%); z-index: 2; font-family: var(--font-body, inherit); font-size: .68rem; font-weight: 600; line-height: 1.2; color: #fff; background: rgba(0,0,0,.7); border-radius: 8px; padding: 4px 5px; text-align: center; pointer-events: none; }
+  .vstate[hidden] { display: none; }
   .seat .nm { font-size: .8rem; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.2em; }
   .seat.me .nm { color: var(--ink); font-weight: 600; }
   @media (max-width: 520px) { .arena { gap: 6px; padding: 10px; } .tile { font-size: 1.2rem; border-radius: 12px; } .seat .nm { font-size: .7rem; } }
@@ -938,7 +941,7 @@
   // Sale gemelle: per ogni corso che si sta già allenando compare una scheda a parte ("Yoga 1"),
   // e la sala libera diventa "Yoga 2". Se nessun corso è partito, c'è solo "Yoga".
   function updateTwins(r, now) {
-    var c = cards[r.id], seen = {}, list = [];
+    var c = cards[r.id], seen = map(), list = [];
     if (!r.pt) {
       for (var k in lives[r.id]) {
         var lv = lives[r.id][k];
@@ -1014,9 +1017,12 @@
   function buildRoomStatic() {
     var seats = $("#seats");
     for (var i = 0; i < CAP; i++) {
-      var seat = el("div", "seat s" + i), tile = el("div", "tile"), nm = el("div", "nm");
-      seat.appendChild(tile); seat.appendChild(nm); seats.appendChild(seat);
-      seatEls.push({ seat: seat, tile: tile, nm: nm });
+      var seat = el("div", "seat s" + i), tile = el("div", "tile"), nm = el("div", "nm"), vs = el("div", "vstate");
+      vs.hidden = true;
+      seat.appendChild(tile); seat.appendChild(vs); seat.appendChild(nm); seats.appendChild(seat);
+      // un tocco sul riquadro fa partire il video, se il telefono l'aveva bloccato
+      tile.addEventListener("click", function () { document.querySelectorAll(".tile video").forEach(function (v) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }); tick(); });
+      seatEls.push({ seat: seat, tile: tile, nm: nm, vs: vs });
     }
   }
 
@@ -1485,7 +1491,8 @@
       if (t.kind === "video") { try { var prm = snd.getParameters(); prm.encodings = prm.encodings && prm.encodings.length ? prm.encodings : [{}]; prm.encodings[0].maxBitrate = 120000; snd.setParameters(prm).catch(function () {}); } catch (e) {} }
     });
     pc.ontrack = function (ev) { p.stream = ev.streams[0] || new MediaStream([ev.track]); tick(); };
-    pc.onconnectionstatechange = function () { if (pc.connectionState === "failed" || pc.connectionState === "closed") { p.failedAt = Date.now(); } };
+    pc.onconnectionstatechange = function () { if (pc.connectionState === "failed" || pc.connectionState === "closed") { p.failedAt = Date.now(); } tick(); };
+    pc.oniceconnectionstatechange = function () { if (pc.iceConnectionState === "failed") p.failedAt = Date.now(); tick(); };
     return p;
   }
   // tengo collegati i presenti con la telecamera accesa; chi ha l'id "minore" chiama, l'altro risponde
@@ -1528,7 +1535,25 @@
     }
     vid.syncing = false;
   }
+  // scritta sul riquadro: cosa succede al video di quella persona
+  function videoState(s, m) {
+    var t = "";
+    if (m && m.cam && m.id !== uid && !m.bot) {
+      if (!vid.on) t = "Accendi la tua telecamera per vederla";
+      else {
+        var p = vid.peers[m.id], st = p ? (p.pc.iceConnectionState || "") : "";
+        var v = s.tile.querySelector("video");
+        if (!p) t = "Collegamento…";
+        else if (p.failedAt || st === "failed" || (st !== "connected" && st !== "completed" && Date.now() - p.at > 15000)) t = "La rete blocca il video: usate il link Jitsi";
+        else if (st !== "connected" && st !== "completed") t = "Collegamento…";
+        else if (v && v.paused) t = "Tocca per vedere";
+      }
+    }
+    if (s.vs.textContent !== t) s.vs.textContent = t;
+    s.vs.hidden = !t;
+  }
   function attachVideo(s, m) {
+    safe(function () { videoState(s, m); }, "stato video");
     var stream = null;
     if (m && vid.on) stream = m.id === uid ? vid.stream : (vid.peers[m.id] && vid.peers[m.id].stream);
     var v = s.tile.querySelector("video");
@@ -1737,10 +1762,10 @@
       function start() {
         try {
           unsub = ref.onSnapshot(function (s) {
-            if (lost) { lost = false; setNotice(""); }
+            if (lost) { lost = false; lostCount = Math.max(0, lostCount - 1); if (!lostCount) setNotice(baseNotice()); }
             safe(function () { onData(s); }, what);
           }, function () {
-            lost = true;
+            if (!lost) { lost = true; lostCount++; }
             setNotice("Ho perso il collegamento con le sale, riprovo…");
             try { if (typeof unsub === "function") unsub(); } catch (e) {}
             setTimeout(start, 8000);
@@ -1786,12 +1811,16 @@
     });
   }
 
+  var lostCount = 0;   // ascolti del database interrotti in questo momento
+  function baseNotice() {
+    if (!uid) return "Per entrare in una sala devi aprire la pagina con il tuo account Claude.";
+    if (canWrite === false) return "Hai accesso solo in lettura. Per entrare nelle sale serve l'accesso da collaboratore.";
+    return "";
+  }
   function gotData(loadTimer) {
     if (ready) return;
     ready = true; clearTimeout(loadTimer);
-    if (!uid) setNotice("Per entrare in una sala devi aprire la pagina con il tuo account Claude.");
-    else if (canWrite === false) setNotice("Hai accesso solo in lettura. Per entrare nelle sale serve l'accesso da collaboratore.");
-    else setNotice("");
+    if (!lostCount) setNotice(baseNotice());
   }
 
   boot();
