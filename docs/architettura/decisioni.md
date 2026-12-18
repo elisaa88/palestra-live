@@ -1,6 +1,6 @@
 # Palestra Live – Registro delle decisioni (ADR)
 
-Redatto da: l'architetto · Ultimo aggiornamento: 17/12/2026
+Redatto da: l'architetto · Ultimo aggiornamento: 18/12/2026
 
 ADR = "Architecture Decision Record", cioè una scheda per ogni decisione importante: perché l'abbiamo presa
 e cosa comporta. Le decisioni 1–10 erano già state prese prima di questo registro: sono scritte qui il 17/12/2026.
@@ -85,6 +85,17 @@ Stati: **Accettata** · **Da rivedere** · **Sostituita da ADR-xx**.
 - Data: 17/12/2026 (registrata) · Stato: Accettata · Requisiti: BR-13
 - Decisione: sul sito la proprietaria è l'uid scritto a mano in `config/owner` (nessuno può scriverlo dall'app).
 - Conseguenze: il documento va creato a mano nella console Firebase, altrimenti gli strumenti di prova non compaiono sul sito.
+
+## ADR-12 – I dati del database non sono affidabili: lettura difensiva ed errori isolati
+- Data: 18/12/2026 · Stato: Proposta · Fonte: `revisione-robustezza-2026-12-18.md`
+- Contesto: un corso chiamato `constructor`, un nome numerico o un `seen` nel futuro (permessi dalle regole o dal
+  database dell'artefatto senza regole proprie) bloccano la pagina; un errore in `tick()` ferma tutte le sale.
+- Decisione: (1) `tick()` e ogni ascolto del database protetti con `try/catch` (una scheda rotta non ferma le altre);
+  (2) i dati letti passano da funzioni di pulizia (`cleanRoom`, `cleanMember`, `cleanLive`, `cleanChat`) e le mappe
+  usano `Object.create(null)`; (3) regole Firestore con tipi e valori ammessi; (4) avviso amichevole per gli errori
+  non previsti; (5) ascolti che ripartono da soli dopo un errore.
+- Alternative scartate: correggere solo i singoli punti trovati (i prossimi dati strani bloccherebbero di nuovo tutto).
+- Conseguenze: poche decine di righe in più; servono prove "dati cattivi" (Elisa) quando la proprietaria le chiede.
 
 ---
 Prossime decisioni attese: ADR-11 coach realistico (workshop 18/12/2026).
