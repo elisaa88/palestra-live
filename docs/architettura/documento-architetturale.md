@@ -1,6 +1,6 @@
 # Palestra Live – Documento architetturale
 
-Redatto da: l'architetto · Data: 17/12/2026 · Versione 0.1 (prima stesura)
+Redatto da: l'architetto · Data: 17/12/2026 · Versione 0.2 (18/12/2026 sera: TURN Metered, barra dei comandi, coach che parla, regole più severe; vedi [revisione completa](revisione-completa-2026-12-18.md))
 Collegati: [decisioni.md](decisioni.md) (ADR) · [roadmap.md](roadmap.md) · requisiti di Giovanna in [../requisiti.md](../requisiti.md) (BR-xx)
 
 > Come leggere questo documento: ogni parola tecnica ha accanto una spiegazione breve tra parentesi
@@ -149,9 +149,12 @@ sequenceDiagram
   A->>DB: spegnendo la telecamera cancella i propri sig/
 ```
 
-Senza un server **TURN** (un "ponte" che inoltra il video quando i due telefoni non riescono a parlarsi
-direttamente, es. reti aziendali o alcuni operatori mobili) una parte delle coppie non si collega:
-per loro resta il link Jitsi `meet.jit.si/PalestraLive-<sala>-<ciclo>` (BR-10).
+Dal 18/12 c'è anche un **ponte TURN Metered** (un "ponte" che inoltra il video quando i due telefoni non riescono a
+parlarsi direttamente, es. reti aziendali o alcuni operatori mobili): credito omaggio di 30 $, ricarica automatica
+spenta (ADR-13). Le credenziali oggi sono scritte nella pagina pubblica: da proteggere con credenziali a scadenza
+(ADR-16). Se nemmeno il ponte basta, resta il link Jitsi `meet.jit.si/PalestraLive-<sala>-<ciclo>` (BR-10).
+Sui riquadri compare cosa succede al video di ognuno (`videoState`: "Collegamento…", "La rete blocca il video",
+"Tocca per vedere"). I collegamenti oggi si preparano uno alla volta (fino a 4 s ciascuno): da fare in parallelo.
 
 ### 4.4 Chat e foto
 - Chat: messaggi in `rooms/<sala>/chat`, con il `cycle` del gruppo; si vedono solo quelli del proprio gruppo.
@@ -163,20 +166,29 @@ per loro resta il link Jitsi `meet.jit.si/PalestraLive-<sala>-<ciclo>` (BR-10).
   scheletro di 67 nodi e solo 2 animazioni (`SambaDance`, `TPose`). **Le pose dei 45 esercizi sono costruite
   dal codice** muovendo le ossa, non registrate da una persona vera: per questo alcuni movimenti sembrano poco definiti.
 - Se il 3D non si carica, resta il coach disegnato in SVG (BR-07 AC-07.3).
-- La voce usa la sintesi vocale del browser (italiano): dice nome e spiegazione all'inizio di ogni esercizio
-  e "Cambia lato" a metà degli esercizi su due lati.
+- La voce usa la sintesi vocale del browser (italiano): presenta l'esercizio, poi guida e motiva per tutto
+  l'esercizio (frasi ogni 5–9 s secondo il tipo, consigli tecnici, "Cambia lato", conto alla rovescia negli esercizi
+  intensi; ADR-15). Il pulsante "Silenzia" è nel riquadro della coach.
+- I comandi della sala stanno in una **barra fissa in basso** (Video, Micro, Inizia, Chat, Esci); sul telefono la
+  chat è un pannello sopra la barra con il numero di messaggi non letti, sul computer è una colonna a destra (ADR-14).
 
 ## 5. Sicurezza e regole del database
 
 Regole in `firebase/firestore.rules` (incollate a mano nella console). Cosa va bene oggi:
 - serve l'accesso per leggere/scrivere; ognuno scrive solo il proprio posto, i propri messaggi, le proprie foto;
-- limiti di lunghezza (nome ≤ 14, chat ≤ 200, foto < 300 KB) e solo le 4 sale previste;
+- limiti di lunghezza (nome ≤ 24, chat ≤ 200, foto < 300 KB) e solo le 5 sale previste;
+- dal 18/12 tipi e valori controllati: fase ammessa, ciclo valido (`okCycle`), orari numerici (`numOrNull`),
+  `seen` non oltre 10 minuti nel futuro;
 - ospiti finti (`bot-*`) solo per la proprietaria (`config/owner`).
 
 Buchi noti (da chiudere prima di aprire a sconosciuti, vedi roadmap fase 2):
 1. `members`, `live`, `chat`: **`allow delete: if signedIn()`** → chiunque abbia un account Google può cancellare
    i posti, i corsi partiti e i messaggi degli altri (serve alla pulizia automatica, ma è troppo largo).
-2. `rooms/<sala>`: chiunque può riscrivere fase e timer (es. far finire l'attesa).
+2. `rooms/<sala>`: chiunque può riscrivere fase e timer (i tipi sono controllati, i valori no).
+7. `sig` leggibile da tutti: contiene gli **indirizzi IP** di chi accende la telecamera; `accounts` contiene il nome
+   Google completo (non usato dalla pagina).
+8. Credenziali TURN pubbliche; nessun limite di frequenza (App Check non attivo).
+Cosa può fare oggi un utente malevolo e come chiuderlo: [revisione completa §2](revisione-completa-2026-12-18.md).
 3. `live/<ciclo>`: nessun controllo che la durata sia 40 minuti.
 4. `people/<uid>`: nessun controllo dei campi.
 5. Tutti i dati sono leggibili da chiunque abbia fatto l'accesso (anche foto e chat di altre sale).
@@ -197,16 +209,19 @@ Sul telefono: 4,3 MB con rete mobile lenta = 5–15 s di attesa; il 3D + 9 video
 
 | Rischio | Effetto | Gravità |
 |---|---|---|
-| Letture Firestore: ogni pagina ascolta **tutte e 4 le sale**, battito ogni 30 s | ~4–5 corsi pieni al giorno esauriscono le 50.000 letture gratuite (calcolo in roadmap fase 3) | Alta, appena cresce |
+| Letture Firestore: ogni pagina ascolta **tutte e 5 le sale** (26 ascolti), battito ogni 30 s | ~4 corsi pieni al giorno esauriscono le 50.000 letture gratuite (calcolo in roadmap fase 3) | Alta, appena cresce |
 | Regole di cancellazione larghe | dispetti: posti e messaggi cancellati | Alta con sconosciuti |
-| Niente TURN | alcune persone non si vedono | Media (c'è Jitsi) |
+| Credenziali TURN pubbliche | il credito Metered (30 $) può essere consumato da altri, poi il ponte si ferma | Media |
+| Microfoni aperti + voce della coach da 10 altoparlanti | eco e rumore | Media (da provare dal vivo) |
+| Posti e segnali abbandonati restano nel database | più letture, IP esposti | Media |
 | Maglia a 10 persone | telefoni lenti si scaldano, video a scatti | Media |
 | Orologi dei telefoni diversi | esercizio sfasato di qualche secondo | Bassa |
 | Privacy non scritta (BR-17) | non si può aprire al pubblico | Alta prima del lancio |
 | Licenza del modello 3D attuale (`SambaDance` fa pensare a un personaggio Mixamo degli esempi three.js) | da verificare l'origine | Media |
 
 ## 8. Costi
-Oggi **0 €**: GitHub Pages (repo pubblico), Firebase Spark, STUN Google, Jitsi pubblico, sintesi vocale del browser.
+Oggi **0 €**: GitHub Pages (repo pubblico), Firebase Spark, STUN, Jitsi pubblico, sintesi vocale del browser; ponte TURN
+Metered con credito omaggio 30 $ e ricarica spenta (~220 MB per coppia sul ponte in un corso; 30 $ ≈ 50 corsi normali).
 Primi costi possibili: Firebase Blaze se si superano le quote (pochi centesimi per 100.000 letture, da verificare
 sul calcolatore Google), un servizio TURN (Cloudflare: 1.000 GB/mese gratuiti, poi 0,05 $/GB), un modello 3D a pagamento.
 

@@ -1,6 +1,6 @@
 # Palestra Live – Scheda tecnica (come è costruita l'app)
 
-Redatta da: Donato, l'architetto · 18/12/2026 · Dati controllati sul codice (`pagina/index.html`,
+Redatta da: Donato, l'architetto · 18/12/2026 (aggiornata la sera: TURN Metered, barra dei comandi, coach che parla, nomi 24) · Dati controllati sul codice (`pagina/index.html`,
 `firebase/firestore.rules`, `.github/workflows/sito.yml`, `tester/run-tests.js`).
 Per i dettagli: `documento-architetturale.md`; per le scelte: `decisioni.md`.
 
@@ -13,7 +13,8 @@ flowchart TB
     APP["Script principale<br/>sale, timer, corsi, chat, foto"]
     AD["Adattatore<br/>(primo script: si accende solo fuori da Claude)"]
     C3["Coach 3D<br/>coach3d.js (three.js) + coach.json (modello)"]
-    VO["Voce del coach<br/>Web Speech API del browser"]
+    VO["Voce della coach che guida e motiva<br/>Web Speech API del browser"]
+    DOCK["Barra dei comandi in basso<br/>Video · Micro · Inizia · Chat · Esci"]
     CAM["Telecamera e microfono<br/>getUserMedia"]
   end
   subgraph CL["Posto 1 – Artefatto Claude"]
@@ -28,7 +29,8 @@ flowchart TB
     ACT["GitHub Actions<br/>sito.yml"]
     PAGES["GitHub Pages<br/>ospita il sito"]
   end
-  STUN["STUN Google<br/>(trova l'indirizzo per il video)"]
+  STUN["STUN Google / Metered<br/>(trova l'indirizzo per il video)"]
+  TURN["Ponte TURN Metered<br/>(se la rete blocca il video; credito 30 $)"]
   JIT["Jitsi Meet<br/>(videochiamata di riserva)"]
   PEER["Altri partecipanti"]
 
@@ -43,6 +45,8 @@ flowchart TB
   CAM -->|video diretto WebRTC| PEER
   APP -. segnali video nel database .-> FS
   CAM -.-> STUN
+  CAM -. se serve .-> TURN -.-> PEER
+  APP --> DOCK
   APP -. link .-> JIT
   REPO --> ACT --> PAGES -->|scarica la pagina| U
 ```
@@ -56,9 +60,10 @@ flowchart TB
  [PAGINA  pagina/index.html]  -- HTML + CSS + JavaScript, un solo file
    |-- Script principale: sale, timer 5 min, corsi 40 min, chat, foto, posti
    |-- Coach 3D (three.js)  -> se non si carica: coach disegnato (SVG)
-   |-- Voce del coach (sintesi vocale del browser)
+   |-- Voce della coach (sintesi vocale del browser): guida e motiva per tutto l'esercizio, pulsante "Silenzia"
+   |-- Barra dei comandi in basso (Video, Micro, Inizia, Chat, Esci); chat a pannello sul telefono
    |-- Telecamera (getUserMedia) -> VIDEO DIRETTO tra i telefoni (WebRTC)
-   |                                  aiutato da STUN Google; riserva: link Jitsi
+   |                                  aiutato da STUN; ponte TURN Metered se la rete blocca; riserva: link Jitsi
    |-- Adattatore -----------------------------------------------+
         |                                                         |
    dentro Claude                                          fuori da Claude (sito)
@@ -91,11 +96,13 @@ flowchart TB
 | Ripiego del coach | **SVG** disegnato dal codice | coach semplice se il 3D non si carica | dentro `pagina/index.html` | 0 € |
 | Carattere | **Google Font "Outfit"** | il carattere delle scritte | collegato in `pagina/index.html` | 0 € |
 | Videochiamata | **WebRTC** "peer-to-peer" (da telefono a telefono, senza server video) | le telecamere nei riquadri dei posti | `pagina/index.html` (segnali nella raccolta `sig`) | 0 € |
-| Aiuto per il video | **STUN** di Google (`stun.l.google.com`) | ogni telefono scopre il proprio indirizzo in rete | `pagina/index.html` | 0 € |
+| Aiuto per il video | **STUN** di Google e Metered | ogni telefono scopre il proprio indirizzo in rete | `pagina/index.html` (`RTC_CFG`) | 0 € |
+| Ponte per il video | **TURN Metered** (`global.relay.metered.ca`, porte 80/443) | inoltra il video quando il collegamento diretto è bloccato | `pagina/index.html` (`TURN_USER`/`TURN_PASS`, **oggi pubbliche**, vedi ADR-13/16) | credito omaggio 30 $, ricarica automatica spenta |
 | Video di riserva | **Jitsi Meet** (`meet.jit.si`) | link a una videochiamata esterna se il video non va | `pagina/index.html` | 0 € |
 | Telecamera | **getUserMedia** (funzione del browser) | foto profilo e videochiamata | `pagina/index.html` | 0 € |
-| Voce | **Web Speech API** (`speechSynthesis`) | il coach legge gli esercizi in italiano | `pagina/index.html` | 0 € |
-| Prove automatiche | **Playwright** (con Chromium) | apre la pagina in più browser finti e controlla 53 casi | `tester/run-tests.js` | 0 € |
+| Voce | **Web Speech API** (`speechSynthesis`) | la coach presenta l'esercizio, poi guida e motiva ogni 5–9 s (`KIND`, `LINES`, `TIPS`, `coachVoice`), "Cambia lato", conto alla rovescia; pulsante "Silenzia" nel riquadro | `pagina/index.html` | 0 € |
+| Comandi della sala | **barra fissa in basso** (`#dock`) + chat a pannello sul telefono, due colonne sul computer | comandi sempre a portata di pollice | `pagina/index.html` | 0 € |
+| Prove automatiche | **Playwright** (con Chromium) | apre la pagina in più browser finti e controlla 64 casi (ultimo giro: 64/64) | `tester/run-tests.js` | 0 € |
 | Agenti di aiuto | **Elisa** (tester), **Giovanna** (project manager), **Donato** (architetto) | prove, requisiti, architettura | `.claude/agents/` · documenti in `docs/` | consumano token Claude, solo su richiesta |
 
 ## 3. Cosa salviamo nel database
@@ -103,10 +110,10 @@ flowchart TB
 | Raccolta (collezione) | Cosa contiene | Campi principali | Chi scrive |
 |---|---|---|---|
 | `rooms/<sala>` | stato di ogni sala (yoga, hiit, pilates, stretching, personal) | `phase` (fase), `cycle` (gruppo attuale), `endsAt`, `waitMs` | chi entra o fa partire il corso |
-| `rooms/<sala>/members` | chi è seduto nella sala | `name`, `cycle`, `joinedAt`, `seen` (battito ogni 30 s), `photo`, `cam`, `bot` | ognuno il proprio posto; ospiti finti solo la proprietaria |
+| `rooms/<sala>/members` | chi è seduto nella sala | `name` (max 24 caratteri), `cycle`, `joinedAt`, `seen` (battito ogni 30 s), `photo`, `cam`, `bot` | ognuno il proprio posto; ospiti finti solo la proprietaria |
 | `rooms/<sala>/live` | corsi partiti (le "sale gemelle") | `liveAt` (inizio), `liveEndsAt` (fine) | chi fa partire il corso |
 | `rooms/<sala>/sig` | segnali per collegare il video tra due persone | `a`, `b`, `offer`, `answer`, `cycle`, `v`, `av` | le due persone collegate |
-| `rooms/<sala>/chat` | messaggi della sala (max 200 caratteri) | `uid`, `name`, `text`, `at`, `cycle` | ognuno a nome suo |
+| `rooms/<sala>/chat` | messaggi della sala (max 200 caratteri, nome max 24) | `uid`, `name`, `text`, `at`, `cycle` | ognuno a nome suo |
 | `accounts/<utente>` | nome e foto dell'account Google | `name`, `avatar` | ognuno il proprio |
 | `people/<utente>` | quale foto profilo ha scelto | `photo` | ognuno il proprio |
 | `photos/<id>` | foto caricate, piccole (max ~200 KB, in testo) | `owner`, `data`, `at` | chi carica la foto |
@@ -125,17 +132,20 @@ flowchart TB
 ## 5. Costi e limiti
 
 **Costo attuale: 0 €.** Tutto è sul piano gratuito: GitHub (repository pubblico, Pages, Actions), Firebase Spark,
-STUN di Google, Jitsi pubblico, voce e telecamera del browser.
+STUN, Jitsi pubblico, voce e telecamera del browser. Unica eccezione: il ponte TURN Metered usa un credito omaggio
+(30 $) con ricarica automatica spenta: finito il credito il ponte si ferma, senza addebiti.
 
 Limiti principali:
 - **Firestore gratuito:** 50.000 letture, 20.000 scritture e 20.000 cancellazioni al giorno, 1 GiB di dati; superata
   una soglia, quell'operazione si blocca fino all'azzeramento (verso le 9 del mattino in Italia). Oggi ogni pagina
-  ascolta tutte le sale: con 4–5 corsi pieni al giorno le letture finiscono (calcolo in `roadmap.md`).
-- **Video:** senza server "TURN" alcune reti (uffici, alcuni operatori mobili) non riescono a collegarsi → si usa Jitsi;
-  con 10 persone ogni telefono invia 9 video (pesante per batteria e rete).
+  ascolta tutte e 5 le sale: con ~4 corsi pieni al giorno le letture finiscono (calcolo in `revisione-completa-2026-12-18.md`).
+- **Video:** il ponte TURN costa ~220 MB per ogni coppia che lo usa in un corso (30 $ ≈ 50 corsi pieni normali,
+  7–8 nel caso peggiore; credenziali oggi pubbliche); con 10 persone ogni telefono invia 9 video (pesante per batteria e rete).
 - **Coach 3D:** ~5 MB da scaricare (`coach3d.js` + `coach.json`), si scarica entrando in sala; su telefoni vecchi
   si usa il coach disegnato.
 - **Foto:** piccole e salvate nel database (niente Storage, per restare gratis).
 - **Sicurezza:** le regole oggi permettono ad ogni utente autenticato di cancellare posti, corsi e messaggi altrui e
   non controllano il tipo di alcuni campi (vedi `revisione-robustezza-2026-12-18.md` e la fase sicurezza della roadmap).
 - **Claude:** nell'app Claude la fotocamera è bloccata; funziona aprendo la pagina dal browser.
+
+Ultima revisione completa: [revisione-completa-2026-12-18.md](revisione-completa-2026-12-18.md).

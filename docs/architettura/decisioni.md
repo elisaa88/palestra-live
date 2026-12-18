@@ -60,7 +60,7 @@ Stati: **Accettata** · **Da rivedere** · **Sostituita da ADR-xx**.
   il codice ripiega sul vecchio comportamento (corso nella stessa sala).
 
 ## ADR-07 – Videochiamata WebRTC a maglia, segnali in Firestore, solo STUN Google, Jitsi di riserva
-- Data: 17/12/2026 (registrata) · Stato: Accettata (da rivedere oltre i test reali) · Requisiti: BR-10
+- Data: 17/12/2026 (registrata) · Stato: Accettata, aggiornata da ADR-13 (ponte TURN) · Requisiti: BR-10
 - Decisione: ognuno si collega direttamente con ognuno (maglia); offerta/risposta in `rooms/<sala>/sig`;
   video piccolo (240×240, 12 fps, 120 kbit/s); STUN di Google; link Jitsi sempre disponibile.
 - Motivi: gratis, video dentro la pagina nei quadrati dei posti, nessun server video.
@@ -87,7 +87,7 @@ Stati: **Accettata** · **Da rivedere** · **Sostituita da ADR-xx**.
 - Conseguenze: il documento va creato a mano nella console Firebase, altrimenti gli strumenti di prova non compaiono sul sito.
 
 ## ADR-12 – I dati del database non sono affidabili: lettura difensiva ed errori isolati
-- Data: 18/12/2026 · Stato: Proposta · Fonte: `revisione-robustezza-2026-12-18.md`
+- Data: 18/12/2026 · Stato: **Accettata** (applicata il 18/12, prove T54–T64) · Fonte: `revisione-robustezza-2026-12-18.md`
 - Contesto: un corso chiamato `constructor`, un nome numerico o un `seen` nel futuro (permessi dalle regole o dal
   database dell'artefatto senza regole proprie) bloccano la pagina; un errore in `tick()` ferma tutte le sale.
 - Decisione: (1) `tick()` e ogni ascolto del database protetti con `try/catch` (una scheda rotta non ferma le altre);
@@ -97,5 +97,55 @@ Stati: **Accettata** · **Da rivedere** · **Sostituita da ADR-xx**.
 - Alternative scartate: correggere solo i singoli punti trovati (i prossimi dati strani bloccherebbero di nuovo tutto).
 - Conseguenze: poche decine di righe in più; servono prove "dati cattivi" (Elisa) quando la proprietaria le chiede.
 
+## ADR-13 – Ponte TURN Metered con credito omaggio (credenziali fisse nella pagina)
+- Data: 18/12/2026 (registrata) · Stato: Accettata come soluzione temporanea · Requisiti: BR-10, BR-19
+- Contesto: senza TURN alcune reti (uffici, alcuni operatori mobili) non riescono a collegare il video.
+- Decisione: `RTC_CFG` con STUN (Google, Metered) e TURN Metered (`global.relay.metered.ca`, porte 80/443, UDP/TCP/TLS);
+  credito omaggio di 30 $, **ricarica automatica spenta**; Jitsi resta la riserva.
+- Motivi: attivazione in pochi minuti, nessun server nostro.
+- Alternative scartate (per ora): Cloudflare TURN (serve un piccolo servizio per le credenziali), server TURN proprio.
+- Conseguenze: le credenziali sono pubbliche (pagina e repository) → chiunque può consumare il credito; finito il credito
+  il ponte si ferma (nessun costo extra). Da superare con ADR-16. Consumo stimato: ~220 MB per coppia sul ponte per corso
+  (`revisione-completa-2026-12-18.md` §3).
+
+## ADR-14 – Sala con barra dei comandi in basso e chat a pannello
+- Data: 18/12/2026 (registrata) · Stato: Accettata · Requisiti: BR-14, BR-19, BR-20
+- Decisione: barra fissa in basso (`#dock`: Video, Micro, Inizia, Chat, Esci) come nelle app di videochiamata; sul
+  telefono la chat si apre come pannello sopra la barra, con il numero di messaggi non letti; sul computer (≥ 1000 px)
+  due colonne con la chat sempre aperta. Il pulsante "Silenzia" della voce sta nel riquadro della coach.
+- Motivi: comandi sempre a portata di pollice, la coach e i posti restano visibili.
+- Conseguenze: nomi dei pulsanti da sistemare per i lettori di schermo; contatore da rifare oltre 80 messaggi;
+  barra vuota in "Corso finito" (piccoli ritocchi, vedi revisione completa).
+
+## ADR-15 – Coach che parla e motiva per tutto l'esercizio, voce del browser
+- Data: 18/12/2026 (registrata) · Stato: Accettata · Requisiti: BR-07, BR-22 · Aggiorna ADR-08
+- Decisione: presentazione dell'esercizio, poi frasi a intervalli (5–9 s) secondo il tipo (`KIND`: fiato, cardio,
+  forza, yoga, stretching, sciolto, recupero), consigli tecnici (`TIPS`), "Cambia lato", conto alla rovescia negli
+  esercizi intensi; voce disattivabile ("Silenzia"), scelta ricordata nel browser.
+- Motivi: senso di lezione guidata, zero costi.
+- Conseguenze: con i microfoni aperti la voce di 10 telefoni può tornare come eco → proposta: microfono spento di
+  default durante il corso (ADR-17). Frasi oggi al femminile: valutare frasi neutre.
+
+## ADR-16 – Credenziali TURN a scadenza create da un piccolo servizio (Cloudflare Worker)
+- Data: 18/12/2026 · Stato: **Proposta** · Requisiti: BR-10, BR-12
+- Contesto: ADR-13 espone le credenziali; Firebase Spark non permette funzioni server.
+- Proposta: un Cloudflare Worker gratuito controlla il "biglietto" dell'accesso Firebase e crea una credenziale
+  personale valida ~3 ore (API Metered con `expiryInSeconds`; oppure Cloudflare TURN, 1.000 GB/mese gratuiti);
+  poi si cancella la credenziale fissa.
+- Alternative: lasciare tutto com'è (rischio limitato al credito); piano Blaze con Cloud Functions (serve carta).
+- Conseguenze: un secondo servizio da gestire (account Cloudflare), chiave segreta fuori dalla pagina.
+
+## ADR-17 – Ascoltare solo ciò che serve e regole "anti-dispetto" prima di aprire a sconosciuti
+- Data: 18/12/2026 · Stato: **Proposta** · Requisiti: BR-11, BR-12, BR-17
+- Contesto: ogni pagina ascolta tutte le sale (~4 corsi pieni al giorno esauriscono le letture gratuite); chiunque
+  autenticato può cancellare posti, corsi e chat altrui; segnali video con indirizzi IP leggibili da tutti.
+- Proposta: (1) in sala ascoltare solo la propria sala; nella lobby solo sale, `live` e `members`; `sig` e `chat`
+  filtrati (io / il mio gruppo); battito 60–120 s; (2) regole: si cancella solo il proprio (o dati scaduti), valori
+  ammessi per tempi e durate, `sig` leggibile solo dalle due persone, limiti a `people` e `photos`; App Check;
+  (3) pulizia dei posti e segnali abbandonati; (4) microfono spento di default durante il corso.
+- Conseguenze: tocca presenza e partenza (parte delicata) → serve un giro di prove di Elisa e prove delle regole con
+  l'emulatore Firebase.
+
 ---
-Prossime decisioni attese: ADR-11 coach realistico (workshop 18/12/2026).
+Prossime decisioni attese: ADR-11 coach realistico (workshop 18/12/2026, include licenza e peso del modello);
+ADR-16 e ADR-17 da decidere con la proprietaria.

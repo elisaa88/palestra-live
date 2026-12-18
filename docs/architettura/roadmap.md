@@ -1,11 +1,28 @@
 # Palestra Live – Roadmap
 
-Redatto da: l'architetto · Data: 17/12/2026 · Versione 0.1
+Redatto da: l'architetto · Data: 17/12/2026 · Versione 0.2 (18/12/2026 sera: priorità aggiornate dopo la revisione completa)
 Ordine = priorità. Ogni fase: obiettivo, lavoro, rischi, costi. "BR" = requisiti di Giovanna.
+
+## Priorità aggiornate (18/12/2026 sera) – dalla [revisione completa](revisione-completa-2026-12-18.md)
+Fatto il 18/12: correzioni di robustezza (ADR-12), sale gemelle, ponte TURN Metered (ADR-13), barra dei comandi
+(ADR-14), coach che parla e motiva (ADR-15), nomi fino a 24 caratteri.
+
+| Quando | Cosa | Fase sotto | Costo |
+|---|---|---|---|
+| **Subito** (prima di invitare sconosciuti) | Ridurre le letture: ascoltare solo la propria sala, `sig`/`chat` filtrati, battito più lento | Fase 3 | 0 € |
+| **Subito** | Regole "anti-dispetto" + App Check + pulizia posti/segnali abbandonati | Fase 2 | 0 € |
+| **Subito** | Privacy minima: informativa, avviso medico, età minima, niente nome Google in `accounts`, `sig` privati | Fase 2 | 0 € (+ revisione legale) |
+| **Subito** | Ricarica automatica Metered spenta; controllo settimanale dell'uso | Fase 4 | 0 € |
+| Presto | Credenziali TURN a scadenza (Cloudflare Worker, ADR-16); valutare Cloudflare TURN | Fase 4 | 0 € |
+| Presto | Microfono spento di default nel corso; prova dal vivo di eco e voce su iPhone/Android | Fase 4 | 0 € |
+| Presto | Collegamenti video in parallelo; ritocchi accessibilità; prove nuove (regole con emulatore, conteggio letture) | Fasi 4–5 | 0 € |
+| Più avanti | Coach realistico + licenza e peso del modello (workshop) | Fase 1 | 0 € |
+| Più avanti | Dividere `index.html` in 3–4 file (corsi, stile, video); font servito dal sito | nuova Fase 7 | 0 € |
+| Più avanti | PWA; Blaze con avviso di budget quando si cresce; SFU per sale grandi | Fasi 6, 3, 4 | centesimi / da valutare |
 
 ---
 
-## Fase 1 – Coach realistico con Mixamo (da domani, 18/12) — BR-07, BR-18
+## Fase 1 – Coach realistico con Mixamo (proposta: dopo sicurezza e letture) — BR-07, BR-18
 - **Obiettivo**: movimenti veri (registrati da persone, "motion capture") e corpo realistico con muscoli visibili.
 - **Lavoro**: decidere nel workshop ([workshop-2026-12-18-coach-realistico.md](workshop-2026-12-18-coach-realistico.md));
   la proprietaria scarica da Mixamo personaggio + animazioni; noi convertiamo in un unico file `.glb` compresso
@@ -39,7 +56,7 @@ direttamente da questa sessione): 1 GiB di dati, **50.000 letture/giorno**, **20
 20.000 cancellazioni/giorno, 10 GiB/mese di traffico in uscita; si azzerano verso mezzanotte ora del Pacifico
 (le 9 del mattino in Italia). Superata una quota, sul piano Spark quell'operazione si blocca fino all'azzeramento.
 
-**Stima dell'uso attuale** (dal codice: ogni pagina aperta ascolta, per tutte e 4 le sale, sala + `members` + `chat`
+**Stima dell'uso attuale** (dal codice: ogni pagina aperta ascolta, per tutte e 5 le sale, sala + `members` + `chat`
 + `sig` + `live`; ogni modifica di un documento costa 1 lettura **a ogni pagina aperta**; battito ogni 30 s):
 
 | Situazione | Scritture | Letture |
@@ -64,7 +81,9 @@ Conclusione: oggi bastano **circa 4 corsi pieni al giorno** (letture), poi l'app
 
 ## Fase 4 – Affidabilità del video — BR-10
 - **Obiettivo**: tutti si vedono, anche dietro reti restrittive.
-- **Lavoro**: aggiungere un server **TURN** (ponte per il video) in `RTC_CFG`. Opzione consigliata: Cloudflare Realtime TURN,
+- **Stato 18/12**: TURN Metered attivo (ADR-13) con credenziali fisse e pubbliche; credito 30 $, ricarica spenta.
+  Consumo: ~5,4 MB al minuto per coppia sul ponte (~220 MB a corso); 30 $ ≈ 50 corsi pieni normali.
+- **Lavoro**: proteggere le credenziali (ADR-16). Opzione consigliata: Cloudflare Realtime TURN,
   1.000 GB/mese gratuiti poi 0,05 $/GB (fonte: https://developers.cloudflare.com/realtime/turn/faq/ e pagina prezzi Cloudflare;
   le pagine non sono del tutto concordi, ricontrollare prima). Le credenziali TURN vanno create "al momento" da un piccolo
   servizio (es. Cloudflare Worker gratuito), non scritte nella pagina pubblica.
@@ -85,6 +104,12 @@ Conclusione: oggi bastano **circa 4 corsi pieni al giorno** (letture), poi l'app
 - **Lavoro**: `manifest.webmanifest`, icone, piccolo "service worker" che conserva pagina e coach; avviso "Aggiungi alla schermata Home".
   Solo sul sito (nell'artefatto Claude non serve). I negozi app (Play Store/App Store) si valutano dopo: costi
   (Apple 99 $/anno) e revisione.
+- **Costi**: 0 €.
+
+## Fase 7 – Codice più facile da mantenere
+- **Obiettivo**: cambiare corsi e frasi della coach senza toccare il resto.
+- **Lavoro**: `pagina/corsi.js` (corsi, esercizi, frasi), `pagina/stile.css`, `pagina/video.js`; nessuno strumento di
+  compilazione; l'artefatto Claude pubblica più file. Giro di prove di Elisa.
 - **Costi**: 0 €.
 
 ## Più avanti
