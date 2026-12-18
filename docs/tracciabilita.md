@@ -1,7 +1,8 @@
 # Palestra Live – Tracciabilità AC → prove
 
-Redatto da: Giovanna (project manager) · Data: 17/12/2026 · Versione 1.2
-Prove: tester/run-tests.js (T01–T45), ultima esecuzione completa di Elisa: **45 superate su 45** (tester/results.json).
+Redatto da: Giovanna (project manager) · Data: 18/12/2026 · Versione 1.3
+Prove: tester/run-tests.js (T01–T53), ultima esecuzione completa di Elisa: **53 superate su 53** (tester/results.json, tester/risultato.txt).
+Novità v1.3: T46–T53 sulle sale gemelle (BR-24); T16, T31, T32, T37 aggiornate perché la scritta "in corso adesso" è stata tolta (ora controllano le schede gemelle).
 Le prove usano servizi Claude finti: non provano Firebase, il telefono vero, la voce vera né la videochiamata tra reti diverse.
 
 Legenda copertura: **Piena** = la prova controlla ciò che l'AC chiede · **Parziale** = ne controlla solo una parte · **—** = nessuna prova.
@@ -10,7 +11,7 @@ Legenda esito: ✅ superata · ❌ fallita · ⏳ non provata.
 | AC | Prove | Copertura | Esito | Note |
 |---|---|---|---|---|
 | AC-01.1 | T01, T41 | Parziale | ✅ | conta 5 sale e il nome "Personal trainer"; non coach e descrizioni |
-| AC-01.2 | T04, T16, T21, T31, T32 | Piena | ✅ | "x di 10", "Libera", "In attesa", "in corso adesso: N persone" |
+| AC-01.2 | T04, T16, T21, T31, T32, T46 | Piena | ✅ | "N di 10 posti occupati", "Libera", "In attesa"; testo nuovo da approvare (proposta v1.3) |
 | AC-01.3 | T04, T06, T27, T36 | Piena | ✅ | |
 | AC-02.1 | T03 | Piena | ✅ | |
 | AC-02.2 | T02 | Parziale | ✅ | taglia solo il campo nome; non cosa vedono gli altri |
@@ -69,7 +70,7 @@ Legenda esito: ✅ superata · ❌ fallita · ⏳ non provata.
 | AC-15.2 | T30, T37 | Piena | ✅ | |
 | AC-15.3 | T30 | Piena | ✅ | |
 | AC-15.4 | — | — | ⏳ | pulsante disattivato dopo il clic |
-| AC-16.1 | T16, T31 | Piena | ✅ | |
+| AC-16.1 | T16, T31, T47 | Piena | ✅ | sala "Libera" + scheda gemella; testo nuovo da approvare (proposta v1.3) |
 | AC-16.2 | T32, T37 | Piena | ✅ | |
 | AC-16.3 | T32, T37 | Piena | ✅ | |
 | AC-16.4 | — | — | ⏳ | T21 non controlla che rooms/<sala>/live/<corso> venga cancellato |
@@ -92,17 +93,27 @@ Legenda esito: ✅ superata · ❌ fallita · ⏳ non provata.
 | AC-23.4 | T43 | Piena | ✅ | |
 | AC-23.5 | T41 | Parziale | ✅ | controlla solo 7 secondi |
 | AC-23.6 | T44 | Piena | ✅ | |
+| AC-24.1 | T46, T31 | Piena | ✅ | nome semplice, "N di 10 posti occupati", niente gemella con 1 persona in attesa |
+| AC-24.2 | T47, T52, T16 | Piena | ✅ | "Inizia ora" (T47), timer a zero (T52), 10 persone (T16: controlla il numero di persone della gemella, non il nome "Yoga 1") |
+| AC-24.3 | T47 | Piena | ✅ | pulsante spento; chi entra da "Yoga 2" è in un gruppo nuovo |
+| AC-24.4 | T48, T37 | Piena | ✅ | Yoga 1/2/3 in ordine di partenza, stabile dopo 3 s; T37 con Pilates |
+| AC-24.5 | T49, T50 | Parziale | ✅ | provato con un solo corso; non provato che con 2 corsi, finito "Yoga 1", l'altro diventi "Yoga 1" |
+| AC-24.6 | T51 | Piena | ✅ | anche con un "corso" finto nel database |
+| AC-24.7 | T53 | Piena | ✅ | schermo finto; telefono vero a mano |
 | AC-17.x, AC-18.x | — | — | — | da fare |
 
 ## Riepilogo
-- BR: 23 (21 realizzati, BR-17 e BR-18 da fare). AC in tutto: 101. Esclusi i "Da fare" (5 AC) e AC-11.3 → **95 AC da provare**.
-- **Coperti da prove superate: 78** (59 piena, 19 parziale). **Falliti: 0.**
+- BR: 24 (22 realizzati, BR-17 e BR-18 da fare). AC in tutto: 108. Esclusi i "Da fare" (5 AC) e AC-11.3 → **102 AC da provare**.
+- **Coperti da prove superate: 85** (65 piena, 20 parziale). **Falliti: 0.**
 - **Scoperti: 17**: AC-02.3, 03.4, 04.4, 09.3, 09.4, 09.6, 11.2, 12.1–12.5, 13.4, 15.4, 16.4, 16.5, 20.3
   (8 si possono provare con il tester, 9 solo a mano o con l'emulatore Firebase).
+- Da completare (parziale nuova): AC-24.5 → prova con due corsi Yoga partiti: quando finisce o si svuota "Yoga 1", l'altro diventa "Yoga 1" e la libera "Yoga 2".
 
 ## Osservazioni aperte (rischi/miglioramenti, non AC falliti)
 - In videochiamata si vedono gli altri solo se si accende anche la propria telecamera.
 - Dati vecchi che restano nel database (segnali `sig` della chiamata, ospiti finti).
 - Regole del database permissive sulle cancellazioni (posti e messaggi cancellabili da chiunque abbia fatto l'accesso).
 - Sala Personal trainer aperta a chiunque: la proprietaria valuterà l'accesso su invito.
+- Sale gemelle (segnalato da Elisa): con 2 o più gemelle la pagina le sposta a ogni aggiornamento senza bisogno; nessun effetto visibile (T48 conferma che l'ordine resta stabile).
+- Ospiti finti (solo strumenti di prova): se la proprietaria esce a corso partito, gli ospiti finti restano nel corso fino alla fine, quindi la scheda gemella resta visibile fino alla fine del corso.
 - Quote gratuite Firebase (letture): vedi docs/architettura/roadmap.md, Fase 3.

@@ -1,6 +1,6 @@
 # Palestra Live – Documento di business
 
-Redatto da: Giovanna (project manager) · Data: 17/12/2026 · Versione 1.1 (17/12/2026: nuove funzioni)
+Redatto da: Giovanna (project manager) · Data: 18/12/2026 · Versione 1.2 (18/12/2026: sale gemelle)
 
 ## Visione
 Una palestra virtuale dove allenarsi in compagnia, da casa, in piccoli gruppi guidati da un coach animato.
@@ -17,11 +17,11 @@ Si entra in una sala, si aspetta qualche minuto che arrivino gli altri e si fa i
 - **Lezioni private**: sala Personal trainer fino a 5 persone, solo videochiamata e chat, sempre aperta.
 - **Coach che parla**: dice in italiano l'esercizio e come si fa; la voce si può spegnere.
 - **Lezione pronta**: 4 corsi (Yoga, HIIT, Pilates, Stretching) già strutturati, con riscaldamento e defaticamento.
-- **Senza attese lunghe**: massimo 5 minuti, subito se la sala si riempie o se qualcuno preme "Inizia ora"; chi arriva tardi trova la sala già libera.
+- **Senza attese lunghe**: massimo 5 minuti, subito se la sala si riempie o se qualcuno preme "Inizia ora"; chi arriva tardi trova la sala già libera e nella lobby vede subito quali corsi si stanno allenando ("Yoga 1 · In allenamento") e quale sala è libera ("Yoga 2"): nessuno deve aspettare la fine di un corso.
 
 ## Funzioni principali (dettaglio in docs/requisiti.md)
 Lobby con 4 sale dei corsi + sala Personal trainer (5 posti) · stile moderno con un colore per sala · nome obbligatorio ·
-sale da 10 posti con conto alla rovescia di 5 minuti e "Inizia ora" · sala di nuovo libera appena parte un corso ·
+sale da 10 posti con conto alla rovescia di 5 minuti e "Inizia ora" · sala di nuovo libera appena parte un corso, con le "sale gemelle" (Yoga 1, Yoga 2…) ·
 corso da 40 minuti a blocchi · coach 3D al centro con i posti intorno, nome dell'esercizio e tempo scritti nel suo riquadro ·
 voce del coach (italiano, accesa/spenta) · foto profilo (account, caricata o scattata) · chat della sala ·
 videochiamata dentro la pagina (telecamera e microfono on/off), Jitsi come riserva · strumenti di prova per la proprietaria.

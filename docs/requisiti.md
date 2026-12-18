@@ -1,6 +1,6 @@
 # Palestra Live – Requisiti (BR) e criteri di accettazione (AC)
 
-Redatto da: Giovanna (project manager) · Data: 17/12/2026 · Versione 1.2 (17/12/2026: prove T01–T45 tutte superate; nuovi BR-19…BR-23; modifiche da approvare segnate con *(proposta v1.2)*; vedi docs/tracciabilita.md)
+Redatto da: Giovanna (project manager) · Data: 18/12/2026 · Versione 1.3 (18/12/2026: nuovo BR-24 "sale gemelle"; prove T01–T53 tutte superate; modifiche da approvare segnate con *(proposta v1.2)* e *(proposta v1.3)*; vedi docs/tracciabilita.md)
 
 Legenda stato: **Fatto** = c'è nel prodotto e tutti i suoi AC sono coperti da prove superate · **Da verificare** = c'è, ma almeno un AC
 non è ancora provato, è provato solo in parte o la prova è fallita · **Da fare** = non c'è ancora.
@@ -11,7 +11,7 @@ Ogni AC si scrive come "Dato … quando … allora …" e deve poter essere cont
 ## BR-01 – Lobby con le sale e i coach
 Perché serve: chi arriva deve capire subito quali corsi ci sono e sceglierne uno. · Stato: **Fatto** (alcune prove controllano solo in parte)
 - AC-01.1 Dato che apro la pagina, quando vedo la lobby, allora trovo 5 sale: Yoga (coach Mira), HIIT (Rocco), Pilates (Lena), Stretching (Dario) e Personal trainer (vedi BR-23), ognuna con una breve descrizione. *(proposta v1.2: prima erano 4 sale)*
-- AC-01.2 Dato che sono nella lobby, quando guardo una sala, allora vedo quante persone ci sono su 10 e in che fase è (vuota, in attesa, corso in corso).
+- AC-01.2 Dato che sono nella lobby, quando guardo una sala, allora vedo "N di 10 posti occupati" e lo stato (Libera, In attesa, Si parte); i corsi già partiti si vedono nelle sale gemelle (BR-24). *(proposta v1.3: prima diceva "vuota, in attesa, corso in corso"; ora un corso partito non sta più nella scheda della sala ma in una scheda a parte)*
 - AC-01.3 Dato che sono nella lobby, quando apro una sala, allora vedo il suo coach e posso entrare o tornare alla lobby.
 
 ## BR-02 – Nome utente obbligatorio
@@ -123,7 +123,7 @@ Perché serve: se chi aspetta è pronto, non deve attendere la fine dei 5 minuti
 
 ## BR-16 – Nuova sala libera appena parte un corso
 Perché serve: chi arriva tardi deve poter fare lo stesso corso senza aspettare 40 minuti. · Stato: **Da verificare** (AC-16.4 e AC-16.5 senza prova)
-- AC-16.1 Dato che il corso di una sala parte, quando guardo la lobby, allora la sala torna subito libera per una nuova attesa e mostra "in corso adesso: N persone".
+- AC-16.1 Dato che il corso di una sala parte, quando guardo la lobby, allora la sala torna subito libera per una nuova attesa e il corso partito compare come sala gemella (BR-24). *(proposta v1.3: prima la sala mostrava "in corso adesso: N persone"; questa scritta è stata tolta)*
 - AC-16.2 Dato che il corso è partito, quando una nuova persona entra nella sala, allora entra in una nuova attesa con le stesse regole (10 posti, 5 minuti, "Inizia ora") e con chat e link della videochiamata nuovi, diversi da quelli del corso partito.
 - AC-16.3 Dato che sono nel corso partito, quando altre persone entrano nella nuova attesa, allora il mio corso continua fino alla fine con il suo esercizio, timer, chat e videochiamata.
 - AC-16.4 Dato che un corso partito finisce, quando passa la fine, allora il suo dato (rooms/<sala>/live/<corso>) viene cancellato e la lobby non lo conta più (niente accumulo di dati vecchi).
@@ -166,6 +166,16 @@ Perché serve: fare lezioni private in videochiamata, senza coach animato né or
 - AC-23.4 Dato che la sala Personal trainer ha 5 persone, quando una sesta prova a entrare, allora non entra, vede "Piena" e il messaggio "La sala è piena.".
 - AC-23.5 Dato che la sala Personal trainer è aperta, quando passa il tempo, allora non parte mai un corso: resta aperta finché c'è qualcuno.
 - AC-23.6 Dato che passo dalla sala Personal trainer a una sala dei corsi, quando entro, allora tornano coach, timer e 10 posti; su un telefono (360 px) non si scorre di lato.
+
+## BR-24 – Sale gemelle nella lobby
+Perché serve: quando un corso parte, quella sala non accetta più nessuno; chi arriva dopo deve trovare subito un'altra sala uguale libera, senza aspettare la fine del corso. Se la sala non è ancora partita (anche con poche persone) non serve una seconda sala. · Stato: **Da verificare** (AC-24.5 provato solo in parte)
+- AC-24.1 Dato che nessun corso di una sala è partito (sala vuota o con persone in attesa, anche poche), quando guardo la lobby, allora c'è una sola scheda con il nome semplice (es. "Yoga") e il conteggio "N di 10 posti occupati", e nessuna sala gemella.
+- AC-24.2 Dato che il corso di una sala parte (10 persone, timer a zero o "Inizia ora"), quando guardo la lobby, allora subito prima della sala libera compare la scheda "Yoga 1" con "In allenamento", "Il corso finisce tra m:ss" e "N persone si stanno allenando", e la sala libera si chiama "Yoga 2".
+- AC-24.3 Dato la scheda gemella "Yoga 1", quando provo a entrarci, allora non posso (pulsante "Si sta allenando" disattivato); entrando dalla sala libera "Yoga 2" finisco in un gruppo nuovo, in attesa, non nel corso partito.
+- AC-24.4 Dato che nella stessa sala sono partiti più corsi, quando guardo la lobby, allora vedo "Yoga 1", "Yoga 2"… in ordine di partenza, ognuna con le sue persone, e la sala libera ha il numero dopo (es. "Yoga 3"); l'ordine non cambia da solo.
+- AC-24.5 Dato un corso partito, quando finisce (orario di fine passato) o non c'è più nessuno dentro, allora la sua scheda sparisce e i numeri si aggiornano (senza gemelle la sala torna "Yoga").
+- AC-24.6 Dato la sala Personal trainer, quando guardo la lobby, allora non ha mai sale gemelle.
+- AC-24.7 Dato uno schermo da telefono (360 px), quando la lobby mostra una sala gemella, allora tutto resta nello schermo senza scorrere di lato.
 
 ---
 
