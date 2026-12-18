@@ -8,7 +8,9 @@
 
 ## Il progetto
 - Palestra virtuale: sale da 10 persone, conto alla rovescia di 5 minuti (parte subito a 10 persone),
-  coach animato in SVG, foto profilo (account, caricata o scattata), chat della sala, videochiamata con link Jitsi.
+  coach 3D (SVG di riserva), foto profilo (account, caricata o scattata), chat della sala, videochiamata WebRTC
+  dentro la pagina (STUN + ponte TURN Metered, credito gratuito, ricarica automatica spenta; Jitsi di riserva),
+  sale gemelle nella lobby, sala Personal trainer (5 persone, solo video).
 - Un solo codice, due posti:
   1. Artefatto Claude (slug ecf4b420-027f-417b-a948-2aa2368bd3aa, https://claude.ai/artifact/WG6iqiGw5BshCdPDFiFCos):
      usa i servizi Claude (db, user, assets).
