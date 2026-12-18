@@ -611,24 +611,61 @@
 
   var $ = function (s) { return document.querySelector(s); };
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-  function fmt(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+  function fmt(ms) { if (!isFinite(ms)) return "–:––"; var s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
   function newId() { return Math.random().toString(36).slice(2, 10); }
   function roomById(id) { return ROOMS.filter(function (r) { return r.id === id; })[0]; }
   function capOf(id) { var r = roomById(id); return (r && r.cap) || CAP; }
   function isPT(id) { var r = roomById(id); return !!(r && r.pt); }
 
   var db = null, uid = null, isOwner = false, canWrite = null, ready = false;
-  var lives = {};          // id -> { ciclo: {liveAt, liveEndsAt} }  corsi partiti
+  var lives = {};          // id -> { ciclo: {liveAt, liveEndsAt} }  corsi partiti (mappe senza prototipo)
   var rooms = {};          // id -> {doc, members, loaded}
   var joined = null;       // {id, cycle, joinedAt, sawLive}
   var done = null;         // {id, msg}
   var viewId = null;       // id della sala aperta
   var busy = {};
+  var reopened = map();    // gruppi per cui ho già riaperto la sala (niente scritture ripetute)
   var cards = {};
   var restored = false, joining = false, bootAt = Date.now();
   var toastTimer = null;
-  var userApi = null, assetsApi = null, viewer = null, myPhotoId = null, profCache = {}, profAt = 0, photoBusy = false;
+  var userApi = null, assetsApi = null, viewer = null, myPhotoId = null, profCache = map(), profAt = 0, photoBusy = false;
   var ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+  /* ---------- dati letti dal database: non ci si fida, si pulisce tutto ---------- */
+  var CYCLE_RE = /^[A-Za-z0-9]{4,40}$/;            // id di un gruppo/corso valido
+  var MEMBER_RE = /^[A-Za-z0-9_-]{1,128}$/;        // id di un posto valido
+  var PHASES = { idle: 1, waiting: 1, open: 1, live: 1 };
+  function map() { return Object.create(null); }    // mappa senza "parole già note" (constructor, toString…)
+  function num(x) { return typeof x === "number" && isFinite(x) ? x : 0; }
+  function str(x, max) { return typeof x === "string" ? x.slice(0, max) : ""; }
+  function cleanRoom(d) {
+    if (!d || typeof d !== "object") return null;
+    return { phase: PHASES[d.phase] === 1 ? d.phase : "idle", cycle: typeof d.cycle === "string" && CYCLE_RE.test(d.cycle) ? d.cycle : null,
+      endsAt: num(d.endsAt), waitMs: num(d.waitMs), liveAt: num(d.liveAt), liveEndsAt: num(d.liveEndsAt) };
+  }
+  function cleanMember(id, d) {
+    if (!MEMBER_RE.test(id) || !d || typeof d !== "object") return null;
+    var now = Date.now(), seen = num(d.seen);
+    if (seen > now + 600000) seen = 0;                // orario nel futuro: posto non valido
+    return { id: id, name: str(d.name, 14), joinedAt: num(d.joinedAt), seen: seen,
+      cycle: typeof d.cycle === "string" && CYCLE_RE.test(d.cycle) ? d.cycle : null,
+      photo: typeof d.photo === "string" && ID_RE.test(d.photo) ? d.photo : null,
+      cam: d.cam === true, bot: d.bot === true && id.indexOf("bot-") === 0 };
+  }
+  function cleanLive(d) {
+    if (!d || typeof d !== "object") return null;
+    var a = num(d.liveAt), b = num(d.liveEndsAt);
+    return a > 0 && b > a ? { liveAt: a, liveEndsAt: b } : null;
+  }
+  // errori: un errore rovina al massimo un pezzo, mai tutta la pagina
+  var errCount = 0, errShown = false;
+  function reportError(e, where) {
+    errCount++; window.__plErrors = errCount;
+    try { console.error("[Palestra Live] " + (where || "") + ":", e); } catch (x) {}
+    if (!errShown && errCount >= 5) { errShown = true; try { toast("Qualcosa non va. Se la pagina non si aggiorna, ricaricala."); } catch (x) {} }
+  }
+  function safe(fn, where) { try { fn(); } catch (e) { reportError(e, where); } }
+  window.addEventListener("error", function (ev) { reportError(ev.error || ev.message, "pagina"); });
+  window.addEventListener("unhandledrejection", function (ev) { reportError(ev.reason, "promessa"); });
   function blobSrc(id) { return window.__plBlobSrc ? window.__plBlobSrc(id) : "/_blob/" + id; }
   window.addEventListener("pl-blob", function () { renderMyPhoto(); tick(); });
 
@@ -816,7 +853,7 @@
     catch (e) { toast("Non riesco a cambiare la foto adesso. Riprova tra poco."); }
   });
 
-  ROOMS.forEach(function (r) { rooms[r.id] = { doc: null, members: [], loaded: false }; lives[r.id] = {}; });
+  ROOMS.forEach(function (r) { rooms[r.id] = { doc: null, members: [], loaded: false }; lives[r.id] = map(); });
 
   function toast(msg) {
     var t = $("#toast"); t.textContent = msg; t.classList.add("show");
@@ -833,7 +870,7 @@
   /* ---------- stato derivato ---------- */
   function membersOf(id, cycle, now) {
     return rooms[id].members.filter(function (m) {
-      return cycle && m.cycle === cycle && (m.bot || now - (m.seen || 0) < STALE_MS);
+      return cycle && m.cycle === cycle && (m.bot || (m.seen <= now + 600000 && now - m.seen < STALE_MS));
     }).sort(function (a, b) { return (a.joinedAt - b.joinedAt) || (a.id < b.id ? -1 : 1); });
   }
   // la sala d'attesa (quella che si vede nella lobby)
@@ -888,7 +925,7 @@
       btn.addEventListener("click", function () { join(r.id); });
       card.appendChild(head); card.appendChild(spots); card.appendChild(status); card.appendChild(count); card.appendChild(btn);
       grid.appendChild(card);
-      cards[r.id] = { card: card, h2: h2, pill: pill, spots: sp, status: status, count: count, btn: btn, live: {} };
+      cards[r.id] = { card: card, h2: h2, pill: pill, spots: sp, status: status, count: count, btn: btn, live: map() };
     });
   }
 
@@ -1381,7 +1418,7 @@
 
   /* ---------- videochiamata dentro la pagina (WebRTC tra i presenti, segnali nel database) ---------- */
   var RTC_CFG = { iceServers: [{ urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }] };
-  var vid = { stream: null, on: false, mic: true, peers: {}, sigs: {}, busy: false };
+  var vid = { stream: null, on: false, mic: true, peers: map(), sigs: map(), busy: false };
   function sigId(cycle, a, b) { return cycle + "-" + a + "-" + b; }
   function vidMsg(t) { $("#vidMsg").textContent = t; }
   async function vidStart() {
@@ -1393,12 +1430,16 @@
         video: { facingMode: "user", width: { ideal: 240 }, height: { ideal: 240 }, frameRate: { ideal: 12, max: 15 } },
         audio: { echoCancellation: true, noiseSuppression: true }
       });
+      if (!joined) { vid.stream.getTracks().forEach(function (t) { t.stop(); }); vid.stream = null; vid.busy = false; renderVidButtons(); return; }
       vid.on = true; vid.mic = true;
       await memberRef(joined.id, uid).update({ cam: true });
       vidMsg("Telecamera accesa: vedi gli altri nei quadrati dei posti. Se qualcuno non compare, la sua rete potrebbe bloccare il video: usate il link Jitsi.");
     } catch (e) {
+      var wasAsked = !!vid.stream;
       vidStop(false);
-      vidMsg(window.PL_STANDALONE ? "Non riesco ad accendere la telecamera: controlla di aver dato il permesso al browser." :
+      if (!joined) { vid.busy = false; renderVidButtons(); return; }
+      if (wasAsked) vidMsg("Non riesco ad accendere la telecamera adesso. Riprova.");
+      else vidMsg(window.PL_STANDALONE ? "Non riesco ad accendere la telecamera: controlla di aver dato il permesso al browser." :
         "Qui non posso usare la telecamera (l'app Claude la blocca). Apri la pagina dal browser, oppure usa il link Jitsi qui sotto.");
     }
     vid.busy = false; renderVidButtons(); tick();
@@ -1411,7 +1452,7 @@
     if (wasOn && joined && db) {
       memberRef(joined.id, uid).update({ cam: false }).catch(function () {});
       var id = joined.id;
-      var mine = vid.sigs[id] || {};
+      var mine = vid.sigs[id] || map();
       Object.keys(mine).forEach(function (k) { var d = mine[k]; if (d && (d.a === uid || d.b === uid)) db.doc("rooms/" + id + "/sig/" + k).delete().catch(function () {}); });
     }
     renderVidButtons();
@@ -1452,7 +1493,8 @@
     if (!vid.on || !joined || vid.syncing) return;
     vid.syncing = true;
     try {
-      var id = joined.id, cyc = joined.cycle, want = {};
+      var id = joined.id, cyc = joined.cycle, want = map();
+      var still = function () { return vid.on && vid.stream && joined && joined.id === id && joined.cycle === cyc; };
       active.forEach(function (m) { if (!m.bot && m.id !== uid && m.cam) want[m.id] = 1; });
       for (var k in vid.peers) if (!want[k]) closePeer(k);
       for (var other in want) {
@@ -1464,6 +1506,7 @@
             p.v = newId();
             await p.pc.setLocalDescription(await p.pc.createOffer());
             await waitIce(p.pc);
+            if (!still()) break;
             await db.doc("rooms/" + id + "/sig/" + key).set({ cycle: cyc, a: a, b: b, v: p.v, offer: p.pc.localDescription.sdp, answer: null, av: null });
           } else if (sd && sd.answer && sd.av === p.v && p.pc.signalingState === "have-local-offer") {
             await p.pc.setRemoteDescription({ type: "answer", sdp: sd.answer });
@@ -1476,11 +1519,12 @@
           await p.pc.setRemoteDescription({ type: "offer", sdp: sd.offer });
           await p.pc.setLocalDescription(await p.pc.createAnswer());
           await waitIce(p.pc);
+          if (!still()) break;
           await db.doc("rooms/" + id + "/sig/" + key).update({ answer: p.pc.localDescription.sdp, av: sd.v });
         }
       }
     } catch (e) {
-      if (!vid.warned) { vid.warned = true; vidMsg("Il collegamento video non riesce. Se continua, usate il link Jitsi qui sotto."); }
+      if (vid.on && joined && !vid.warned) { vid.warned = true; vidMsg("Il collegamento video non riesce. Se continua, usate il link Jitsi qui sotto."); }
     }
     vid.syncing = false;
   }
@@ -1553,7 +1597,7 @@
     if (d.doc.cycle !== cycle || (d.phase !== "starting" && !(now_ && d.phase === "waiting"))) return;
     busy[id] = true; tick();
     try {
-      var liveAt = (now_ || now < d.doc.endsAt) ? now : d.doc.endsAt;
+      var liveAt = (now_ || !d.doc.endsAt || now < d.doc.endsAt) ? now : d.doc.endsAt;
       try {
         var known = lives[id][cycle];
         if (known && known.liveAt) liveAt = known.liveAt; // già partito: non riscrivo l'orario
@@ -1564,8 +1608,11 @@
       }
       lives[id][cycle] = lives[id][cycle] || { liveAt: liveAt, liveEndsAt: liveAt + courseMs(id) };
       // una sala uguale, libera, subito disponibile per chi arriva
-      if ((rooms[id].doc || {}).cycle === cycle) {
-        await roomRef(id).set({ phase: "idle", cycle: nextCycle(cycle), endsAt: null, waitMs: null, liveAt: null, liveEndsAt: null });
+      if (!reopened[id + "/" + cycle] && (rooms[id].doc || {}).cycle === cycle) {
+        reopened[id + "/" + cycle] = true;
+        var nd = { phase: "idle", cycle: nextCycle(cycle), endsAt: null, waitMs: null, liveAt: null, liveEndsAt: null };
+        rooms[id].doc = cleanRoom(nd);                    // copia locale aggiornata subito
+        try { await roomRef(id).set(nd); } catch (e2) { reopened[id + "/" + cycle] = false; throw e2; }
       }
     } catch (e) { if (now_) toast("Non riesco a far partire il corso. Riprova."); }
     busy[id] = false; tick();
@@ -1573,8 +1620,13 @@
   // a far partire il corso allo scadere del timer è solo la prima persona vera entrata (gli altri aspettano)
   function maybeStart() {
     if (!joined) return;
-    var d = derive(joined.id, Date.now()), first = d.active.filter(function (m) { return !m.bot; })[0];
-    if (first && first.id === uid) startCourse(false);
+    var now = Date.now(), d = derive(joined.id, now);
+    if (d.phase !== "starting") return;
+    var real = d.active.filter(function (m) { return !m.bot; });
+    if (!real.length) return;
+    var late = d.doc.endsAt && now > d.doc.endsAt ? Math.floor((now - d.doc.endsAt) / 10000) : 0;
+    var who = real[Math.min(late, real.length - 1)];
+    if (who.id === uid || late >= real.length) startCourse(false);
   }
   // nuovo ciclo ricavato dal vecchio: se più persone riaprono la sala insieme, scrivono lo stesso valore
   function nextCycle(c) {
@@ -1603,9 +1655,9 @@
   /* ---------- avvio ---------- */
   function tick() {
     var now = Date.now();
-    ROOMS.forEach(function (r) { updateCard(r, now); });
-    updateRoom(now);
-    maybeStart();
+    ROOMS.forEach(function (r) { safe(function () { updateCard(r, now); }, "scheda " + r.id); });
+    safe(function () { updateRoom(now); }, "sala");
+    safe(maybeStart, "partenza");
   }
 
   function setNotice(msg) { var n = $("#notice"); n.hidden = !msg; n.textContent = msg || ""; }
@@ -1679,35 +1731,58 @@
     $("#ownerTools").hidden = !isOwner;
     renderMyPhoto();
     c.use("assets").then(function (a) { assetsApi = a; renderMyPhoto(); }).catch(function () {});
+    // ascolto del database che, se si interrompe, avvisa e riparte da solo dopo qualche secondo
+    function listen(ref, onData, what) {
+      var unsub = null, lost = false;
+      function start() {
+        try {
+          unsub = ref.onSnapshot(function (s) {
+            if (lost) { lost = false; setNotice(""); }
+            safe(function () { onData(s); }, what);
+          }, function () {
+            lost = true;
+            setNotice("Ho perso il collegamento con le sale, riprovo…");
+            try { if (typeof unsub === "function") unsub(); } catch (e) {}
+            setTimeout(start, 8000);
+          });
+        } catch (e) { reportError(e, what); setTimeout(start, 8000); }
+      }
+      start();
+    }
     if (uid) {
-      db.doc("people/" + uid).onSnapshot(function (s) {
+      listen(db.doc("people/" + uid), function (s) {
         var dd = s.exists ? s.data() : null;
         var p = dd && typeof dd.photo === "string" && ID_RE.test(dd.photo) ? dd.photo : null;
         if (!photoBusy && p !== myPhotoId) { myPhotoId = p; renderMyPhoto(); tick(); }
-      }, function () {});
+      }, "foto");
     }
     $("#botTools").hidden = true;
 
     ROOMS.forEach(function (r) {
-      roomRef(r.id).onSnapshot(function (s) {
-        rooms[r.id].doc = s.exists ? s.data() : null; rooms[r.id].loaded = true; gotData(loadTimer); tryRestore(); tick();
-      }, function () { setNotice("Ho perso il collegamento con le sale. Ricarica la pagina."); });
-      db.collection("rooms/" + r.id + "/chat").onSnapshot(function (s) {
+      listen(roomRef(r.id), function (s) {
+        var nd = s.exists ? cleanRoom(s.data()) : null;
+        var old = rooms[r.id].doc;   // se ho appena riaperto io la sala, non torno indietro per un aggiornamento vecchio
+        if (!(nd && old && old.cycle && nd.cycle && reopened[r.id + "/" + nd.cycle] && old.cycle === nextCycle(nd.cycle))) rooms[r.id].doc = nd;
+        rooms[r.id].loaded = true; gotData(loadTimer); tryRestore(); tick();
+      }, "sala " + r.id);
+      listen(db.collection("rooms/" + r.id + "/chat"), function (s) {
         chats[r.id] = s.docs.map(function (dd) { var v = Object.assign({}, dd.data() || {}); v.id = dd.id; return v; });
         renderChat();
-      }, function () {});
-      db.collection("rooms/" + r.id + "/sig").onSnapshot(function (s) {
-        var o = {}; s.docs.forEach(function (dd) { var v = dd.data() || {}; if (v.a === uid || v.b === uid) o[dd.id] = v; }); vid.sigs[r.id] = o;
+      }, "chat " + r.id);
+      listen(db.collection("rooms/" + r.id + "/sig"), function (s) {
+        var o = map(); s.docs.forEach(function (dd) { var v = dd.data() || {}; if (v && (v.a === uid || v.b === uid)) o[dd.id] = v; }); vid.sigs[r.id] = o;
         if (joined && joined.id === r.id && vid.on) tick();
-      }, function () {});
-      db.collection("rooms/" + r.id + "/live").onSnapshot(function (s) {
-        var o = {}; s.docs.forEach(function (dd) { o[dd.id] = dd.data() || {}; }); lives[r.id] = o;
+      }, "video " + r.id);
+      listen(db.collection("rooms/" + r.id + "/live"), function (s) {
+        var o = map(); s.docs.forEach(function (dd) { if (CYCLE_RE.test(dd.id)) { var v = cleanLive(dd.data()); if (v) o[dd.id] = v; } }); lives[r.id] = o;
         tryRestore(); tick();
-      }, function () {});
-      db.collection("rooms/" + r.id + "/members").onSnapshot(function (s) {
-        rooms[r.id].members = s.docs.map(function (dd) { var v = Object.assign({}, dd.data() || {}); v.id = dd.id; return v; });
+      }, "corsi " + r.id);
+      listen(db.collection("rooms/" + r.id + "/members"), function (s) {
+        var list = [];
+        s.docs.forEach(function (dd) { var v = cleanMember(dd.id, dd.data()); if (v) list.push(v); });
+        rooms[r.id].members = list;
         tryRestore(); tick();
-      }, function () {});
+      }, "posti " + r.id);
     });
   }
 

@@ -9,6 +9,8 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/config/owner).data.uid == request.auth.uid;
     }
     function knownRoom(room) { return room in ['yoga', 'hiit', 'pilates', 'stretching', 'personal']; }
+    function okCycle(c) { return c is string && c.matches('[A-Za-z0-9]{4,40}'); }
+    function numOrNull(d, k) { return !(k in d) || d[k] == null || d[k] is number; }
 
     // Proprietaria: si crea a mano dalla console (documento config/owner con il campo uid).
     match /config/{doc} {
@@ -20,7 +22,11 @@ service cloud.firestore {
     match /rooms/{room} {
       allow read: if signedIn();
       allow create, update: if signedIn() && knownRoom(room)
-        && request.resource.data.keys().hasOnly(['phase', 'cycle', 'endsAt', 'waitMs', 'liveAt', 'liveEndsAt']);
+        && request.resource.data.keys().hasOnly(['phase', 'cycle', 'endsAt', 'waitMs', 'liveAt', 'liveEndsAt'])
+        && request.resource.data.phase in ['idle', 'waiting', 'open', 'live']
+        && okCycle(request.resource.data.cycle)
+        && numOrNull(request.resource.data, 'endsAt') && numOrNull(request.resource.data, 'waitMs')
+        && numOrNull(request.resource.data, 'liveAt') && numOrNull(request.resource.data, 'liveEndsAt');
       allow delete: if false;
 
       // Chi è nella sala: ognuno scrive solo il proprio posto; gli ospiti finti solo la proprietaria
@@ -28,14 +34,17 @@ service cloud.firestore {
         allow read: if signedIn();
         allow create, update: if signedIn() && knownRoom(room)
           && (member == request.auth.uid || (member.matches('bot-.*') && isOwner()))
-          && request.resource.data.name is string && request.resource.data.name.size() <= 14;
+          && request.resource.data.name is string && request.resource.data.name.size() <= 14
+          && okCycle(request.resource.data.cycle)
+          && request.resource.data.seen is number && request.resource.data.seen <= request.time.toMillis() + 600000
+          && (!('bot' in request.resource.data) || member.matches('bot-.*'));
         allow delete: if signedIn();
       }
 
       // Corsi partiti: orario di inizio e di fine di ogni gruppo
       match /live/{cycle} {
         allow read: if signedIn();
-        allow create, update: if signedIn() && knownRoom(room)
+        allow create, update: if signedIn() && knownRoom(room) && okCycle(cycle)
           && request.resource.data.keys().hasOnly(['liveAt', 'liveEndsAt'])
           && request.resource.data.liveAt is number && request.resource.data.liveEndsAt is number;
         allow delete: if signedIn();
